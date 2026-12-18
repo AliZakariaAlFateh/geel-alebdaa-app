@@ -22,13 +22,35 @@ function termLabel(term) {
   return map[term] || term || '';
 }
 
-// ⭐⭐⭐ دالة إخفاء الأزرار غير المسموحة
-function hideForNonAdmin() {
-  // روابط لوحة التحكم والشهادات
-  document.querySelectorAll('a[href="admin.html"], a[href="index.html"]').forEach(el => {
-    el.style.display = 'none';
+// ألوان الهوية (التركواز)
+const BRAND = '#1ea8a4';
+const BRAND_DARK = '#0f5e5c';
+const ROLE_LABELS = { admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
+
+// ⭐ الهيدر الموحد: اسم المستخدم + الدور + إخفاء الروابط حسب الصلاحية + القائمة في الموبايل
+function setupShell(p) {
+  if (!p) return;
+  const page = document.body.dataset.page;
+  const name = (p.full_name || p.email || '').trim();
+  if ($('user-name')) $('user-name').textContent = name;
+  if ($('role-badge')) $('role-badge').textContent = ROLE_LABELS[p.role] || p.role || '';
+  if ($('user-avatar')) $('user-avatar').textContent = name ? name.charAt(0) : '؟';
+  document.querySelectorAll('.app-nav a').forEach(a => {
+    a.classList.toggle('active', a.dataset.nav === page);
+    const roles = a.dataset.roles;
+    if (roles && !roles.split(',').includes(p.role)) a.remove();
   });
-  // زر طباعة الكل (في dashboard)
+  const toggle = document.querySelector('.nav-toggle');
+  const nav = document.querySelector('.app-nav');
+  if (toggle && nav) toggle.onclick = () => nav.classList.toggle('open');
+}
+
+function emptyState(icon, text) {
+  return `<div class="empty-state"><span class="icon">${icon}</span>${esc(text)}</div>`;
+}
+
+// ⭐⭐⭐ إخفاء الأزرار غير المسموحة لغير الأدمن (روابط الهيدر بيتحكم فيها setupShell)
+function hideForNonAdmin() {
   const printBtn = $('print-btn');
   if (printBtn) printBtn.style.display = 'none';
 }
@@ -108,7 +130,7 @@ async function showImportResult(inserted, skipped, errors, entityName) {
     html,
     icon: errors?.length ? 'warning' : (inserted ? 'success' : 'info'),
     confirmButtonText: 'تم',
-    confirmButtonColor: '#1e5fa8',
+    confirmButtonColor: BRAND,
     customClass: { popup: 'swal-rtl' }
   });
 }
@@ -538,14 +560,12 @@ const adminState = { stages: [], grades: [], classes: [], subjects: [], teachers
 async function initAdminPage() {
   const profile = await requireRole(['admin','employee']);
   if (!profile) return;
-  $('user-name').textContent = profile.full_name || '';
+  setupShell(profile);
 
   window._isAdmin = profile.role === 'admin';
 
-  // ⭐ الموظف: إخفاء زر "الشهادات"
-  if (!window._isAdmin) {
-    document.querySelectorAll('a[href="index.html"]').forEach(el => el.style.display = 'none');
-  }
+  $('students-search')?.addEventListener('input', renderStudentsList);
+  bindTermsAdmin();
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -565,7 +585,89 @@ function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === name));
   if (name === 'grades') loadGradesView();
+  if (name === 'terms') loadTermsAdmin();
 }
+
+function renderAdminStats() {
+  const set = (id, v) => { if ($(id)) $(id).textContent = v; };
+  set('st-classes', adminState.classes.length);
+  set('st-students', adminState.students.length);
+  set('st-teachers', adminState.teachers.length);
+  set('st-subjects', adminState.subjects.length);
+}
+
+// -------- Terms (الترمات) --------
+let _adminTerms = [];
+async function loadTermsAdmin() {
+  const root = $('terms-list');
+  if (!root) return;
+  const { data, error } = await _supabase.from('academic_terms').select('*').order('start_date');
+  if (error) {
+    root.innerHTML = `<div class="hint">⚠️ جدول الترمات غير موجود — شغّل ملف <code>Fourth_Attendance_Supabase_SQL.txt</code> في Supabase أولاً.<br><small>${esc(error.message)}</small></div>`;
+    return;
+  }
+  _adminTerms = data || [];
+  if (!_adminTerms.length) { root.innerHTML = emptyState('🗓️', 'لا ترمات بعد'); return; }
+  root.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>الكود</th><th>الاسم</th><th>البداية</th><th>النهاية</th><th class="num">الأسابيع</th><th class="num">حصص/يوم</th><th>إجراء</th></tr></thead>
+      <tbody>${_adminTerms.map(t => `
+        <tr>
+          <td><span class="badge badge-primary">${esc(t.code)}</span></td>
+          <td>${esc(t.name)}</td>
+          <td>${esc(t.start_date)}</td>
+          <td>${esc(t.end_date)}</td>
+          <td class="num">${termWeeks(t).length}</td>
+          <td class="num">${t.periods_per_day}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-sm btn-warning" onclick="window.__editTerm('${t.id}')">تعديل</button>
+            <button class="btn btn-sm btn-danger" onclick="window.__delTerm('${t.id}')">حذف</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function bindTermsAdmin() {
+  const form = $('term-form');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const row = {
+      code: $('term-code').value,
+      name: $('term-name').value.trim(),
+      start_date: $('term-start').value,
+      end_date: $('term-end').value,
+      periods_per_day: parseInt($('term-periods').value) || 7
+    };
+    if (!row.name || !row.start_date || !row.end_date) return toast('أكمل بيانات الترم', 'warning');
+    if (row.end_date < row.start_date) return toast('تاريخ النهاية قبل البداية!', 'warning');
+    const { error } = await _supabase.from('academic_terms').upsert(row, { onConflict: 'code' });
+    if (error) return toast(error.message, 'error');
+    toast('تم حفظ الترم ✅', 'success');
+    form.reset(); $('term-periods').value = 7;
+    loadTermsAdmin();
+  });
+}
+window.__editTerm = (id) => {
+  const t = _adminTerms.find(x => String(x.id) === String(id));
+  if (!t) return;
+  $('term-code').value = t.code;
+  $('term-name').value = t.name;
+  $('term-start').value = t.start_date;
+  $('term-end').value = t.end_date;
+  $('term-periods').value = t.periods_per_day;
+  $('term-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('عدّل البيانات ثم اضغط حفظ', 'info', 2000);
+};
+window.__delTerm = async (id) => {
+  const ok = await confirmDialog('حذف الترم؟', 'سجلات الحضور لن تُحذف، لكن الترم لن يظهر في صفحة الحضور.');
+  if (!ok) return;
+  const { error } = await _supabase.from('academic_terms').delete().eq('id', id);
+  if (error) return toast(error.message, 'error');
+  toast('تم الحذف ✅', 'success');
+  loadTermsAdmin();
+};
 
 async function loadAllAdminData() {
   const [stages, grades, classes, subjects, profiles, students] = await Promise.all([
@@ -588,6 +690,7 @@ async function loadAllAdminData() {
   renderTeachersList();
   renderStudentsList();
   fillAdminSelects();
+  renderAdminStats();
 }
 
 function fillAdminSelects() {
@@ -862,13 +965,19 @@ window.__delAssign = async (t, s) => {
 function renderStudentsList() {
   const root = $('students-list');
   if (!root) return;
-  if (!adminState.students.length) { root.innerHTML = '<p class="muted">لا طلاب بعد.</p>'; return; }
+  if (!adminState.students.length) { root.innerHTML = emptyState('👨‍🎓', 'لا طلاب بعد'); return; }
   const classMap = Object.fromEntries(adminState.classes.map(c => [String(c.id), c]));
+  const q = ($('students-search')?.value || '').trim();
+  const list = q
+    ? adminState.students.filter(s =>
+        (s.full_name || '').includes(q) || (classMap[String(s.class_id)]?.name || '').includes(q) || String(s.national_id || '').includes(q))
+    : adminState.students;
+  if (!list.length) { root.innerHTML = emptyState('🔍', 'لا نتائج مطابقة للبحث'); return; }
   root.innerHTML = `
     <table class="data-table">
       <thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>إجراء</th></tr></thead>
       <tbody>
-        ${adminState.students.map(s => `
+        ${list.map(s => `
           <tr>
             <td>${s.id}</td>
             <td>${esc(s.full_name)}</td>
@@ -1060,8 +1169,8 @@ async function initTeacherDashboard() {
   const isAdmin = p?.role === 'admin';
   window._isAdmin = isAdmin;
 
-  $('user-name').textContent = p?.full_name || '';
-  $('role-badge').textContent = p?.role === 'teacher' ? 'مدرس' : (p?.role === 'admin' ? 'مدير' : 'موظف');
+  if (!p) { window.location.href = 'login.html'; return; }
+  setupShell(p);
 
   // ⭐ إخفاء الأزرار غير المسموحة لغير الأدمن
   if (!isAdmin) {
@@ -1088,7 +1197,7 @@ async function onStageChange() {
   const stageId = $('stage').value;
   $('grade').innerHTML = '<option value="">اختر الصف</option>';
   $('class').innerHTML = '<option value="">اختر الفصل</option>';
-  $('students-area').innerHTML = '';
+  $('students-area').innerHTML = emptyState('📋', 'اختر الفصل لعرض الطلاب');
   if (!stageId) return;
   const { data } = await _supabase.from('grade_levels').select('*').eq('stage_id', stageId).order('sort_order');
   fillSelect($('grade'), data || [], { placeholder: 'اختر الصف' });
@@ -1097,7 +1206,7 @@ async function onStageChange() {
 async function onGradeChange() {
   const gradeId = $('grade').value;
   $('class').innerHTML = '<option value="">اختر الفصل</option>';
-  $('students-area').innerHTML = '';
+  $('students-area').innerHTML = emptyState('📋', 'اختر الفصل لعرض الطلاب');
   if (!gradeId) return;
   const { data } = await _supabase.from('classes').select('*').eq('grade_level_id', gradeId).order('name');
   fillSelect($('class'), data || [], { placeholder: 'اختر الفصل' });
@@ -1113,8 +1222,8 @@ async function loadStudentsAndGrades() {
   const area = $('students-area');
   const isAdmin = window._isAdmin === true;
 
-  if (!classId) { area.innerHTML = ''; return; }
-  area.innerHTML = '<p class="muted">جاري التحميل...</p>';
+  if (!classId) { area.innerHTML = emptyState('📋', 'اختر الفصل لعرض الطلاب'); return; }
+  area.innerHTML = emptyState('⏳', 'جاري التحميل...');
 
   let maxScore = 100, maxAbsence = 5;
   if (subjectId) {
@@ -1130,7 +1239,7 @@ async function loadStudentsAndGrades() {
   const { data: students, error: sErr } = await _supabase
     .from('students').select('*').eq('class_id', classId).eq('is_active', true).order('full_name');
   if (sErr) { area.innerHTML = `خطأ: ${esc(sErr.message)}`; return; }
-  if (!students.length) { area.innerHTML = '<p class="muted">لا يوجد طلاب في هذا الفصل.</p>'; return; }
+  if (!students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); return; }
 
   let gradesMap = {}, absenceMap = {};
   if (subjectId) {
@@ -1337,8 +1446,7 @@ async function initCertificatesPage() {
   if (!profile) return;
   window._isAdmin = true;
 
-  const p = await getCurrentProfile();
-  $('user-name').textContent = p?.full_name || '';
+  setupShell(profile);
 
   const { data: stages } = await _supabase.from('stages').select('*').order('sort_order');
   fillSelect($('f-stage'), stages || [], { placeholder: 'الكل' });
@@ -1756,7 +1864,7 @@ function printAllCerts() {
 async function editItem({ table, id, title, fields }) {
   const html = fields.map((f, i) => `
     <div style="text-align:right; margin-bottom:10px;">
-      <label style="display:block; font-size:12px; font-weight:700; color:#1e5fa8; margin-bottom:4px;">${f.label}</label>
+      <label style="display:block; font-size:12px; font-weight:700; color:#0f5e5c; margin-bottom:4px;">${f.label}</label>
       ${f.type === 'select'
         ? `<select id="swal-f-${i}" class="swal2-input" style="width:100%; margin:0;">
             ${f.options.map(o => `<option value="${o.value}" ${String(f.value) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}
@@ -1773,7 +1881,7 @@ async function editItem({ table, id, title, fields }) {
     showCancelButton: true,
     confirmButtonText: '💾 حفظ',
     cancelButtonText: 'إلغاء',
-    confirmButtonColor: '#1e5fa8',
+    confirmButtonColor: BRAND,
     cancelButtonColor: '#64748b',
     customClass: { popup: 'swal-rtl' },
     preConfirm: () => {
@@ -1880,6 +1988,513 @@ window.__editStudent = async (id) => {
   });
 };
 
+// ============================ ATTENDANCE (الحضور والغياب) ============================
+const DAY_NAMES = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const ATT_STATUS = {
+  present: { label: 'حاضر' },
+  absent:  { label: 'غائب' },
+  late:    { label: 'متأخر' },
+  excused: { label: 'بعذر' }
+};
+
+// ---- Date helpers (تواريخ محلية بصيغة YYYY-MM-DD) ----
+function parseISO(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); }
+function toISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function dayNum(iso) { const [y, m, d] = String(iso).split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
+function fmtShort(d) { return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); }
+
+// تقسيم الترم لأسابيع دراسية (الأحد ← الخميس)
+function termWeeks(t) {
+  if (!t?.start_date || !t?.end_date) return [];
+  const start = parseISO(t.start_date), end = parseISO(t.end_date);
+  let sun = addDays(start, -start.getDay());
+  if (start.getDay() >= 5) sun = addDays(sun, 7);   // بداية يوم جمعة/سبت → أول أحد بعدها
+  const weeks = [];
+  while (sun <= end && weeks.length < 60) {
+    const days = [0, 1, 2, 3, 4].map(i => addDays(sun, i));
+    weeks.push({ index: weeks.length + 1, days, from: toISO(days[0]), to: toISO(days[4]) });
+    sun = addDays(sun, 7);
+  }
+  return weeks;
+}
+
+// Supabase بيرجع 1000 صف كحد أقصى — نجيب الكل على دفعات
+async function fetchAllRows(build) {
+  const size = 1000; const out = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await build().range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < size) break;
+  }
+  return out;
+}
+
+const att = {
+  profile: null, isStaff: false,
+  terms: [], term: null, weeks: [], weekIdx: 0,
+  students: [], studentsClass: null,
+  weekRows: [], slotMap: {}, slot: null,
+  subjects: [], mySubjectIds: new Set(),
+  report: null, loadToken: 0, repToken: 0
+};
+
+async function initAttendancePage() {
+  const u = await requireAuth();
+  if (!u) return;
+  const p = await getCurrentProfile();
+  if (!p) { window.location.href = 'login.html'; return; }
+  setupShell(p);
+  att.profile = p;
+  att.isStaff = p.role === 'admin' || p.role === 'employee';
+
+  att.subjects = await getMySubjects();
+  att.mySubjectIds = new Set(att.subjects.map(s => String(s.id)));
+  fillSelect($('at-subject'), att.subjects, { placeholder: att.isStaff ? '— بدون مادة —' : 'اختر المادة' });
+  fillSelect($('rep-subject'), att.subjects, { placeholder: 'كل المواد' });
+  if (!att.isStaff && att.subjects.length === 1) $('at-subject').value = att.subjects[0].id;
+
+  const { data: stages } = await _supabase.from('stages').select('*').order('sort_order');
+  fillSelect($('at-stage'), stages || [], { placeholder: 'اختر المرحلة' });
+
+  const { data: terms, error: tErr } = await _supabase.from('academic_terms').select('*').order('start_date');
+  if (tErr) {
+    $('week-grid-wrap').innerHTML = `<div class="hint">⚠️ نظام الحضور غير مُفعّل في قاعدة البيانات — شغّل ملف <code>Fourth_Attendance_Supabase_SQL.txt</code> في Supabase.<br><small>${esc(tErr.message)}</small></div>`;
+  }
+  att.terms = terms || [];
+  fillSelect($('at-term'), att.terms, { placeholder: 'اختر الترم' });
+  const today = toISO(new Date());
+  const cur = att.terms.find(t => t.start_date <= today && today <= t.end_date) || att.terms[att.terms.length - 1];
+  if (cur) $('at-term').value = cur.id;
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.tab-panel').forEach(pn => pn.classList.toggle('active', pn.dataset.panel === b.dataset.tab));
+    if (b.dataset.tab === 'report') loadAttendanceReport();
+  }));
+
+  $('at-stage').onchange = async () => {
+    $('at-grade').innerHTML = '<option value="">اختر الصف</option>';
+    $('at-class').innerHTML = '<option value="">اختر الفصل</option>';
+    onAttClassChange();
+    const sid = $('at-stage').value;
+    if (!sid) return;
+    const { data } = await _supabase.from('grade_levels').select('*').eq('stage_id', sid).order('sort_order');
+    fillSelect($('at-grade'), data || [], { placeholder: 'اختر الصف' });
+  };
+  $('at-grade').onchange = async () => {
+    $('at-class').innerHTML = '<option value="">اختر الفصل</option>';
+    onAttClassChange();
+    const gid = $('at-grade').value;
+    if (!gid) return;
+    const { data } = await _supabase.from('classes').select('*').eq('grade_level_id', gid).order('name');
+    fillSelect($('at-class'), data || [], { placeholder: 'اختر الفصل' });
+  };
+  $('at-class').onchange = onAttClassChange;
+  $('at-term').onchange = () => { onAttTermChange(); if (isReportTab()) loadAttendanceReport(); };
+  $('wk-prev').onclick = () => gotoWeek(att.weekIdx - 1);
+  $('wk-next').onclick = () => gotoWeek(att.weekIdx + 1);
+  $('wk-select').onchange = () => gotoWeek(Number($('wk-select').value));
+  $('wk-today').onclick = () => gotoWeek(currentWeekIndex());
+  $('roll-save').onclick = saveRoll;
+  $('roll-clear').onclick = clearRoll;
+  $('roll-all-present').onclick = () => {
+    document.querySelectorAll('#roll-area input[value="present"]').forEach(i => { i.checked = true; i.closest('tr').classList.remove('row-absent'); });
+    updateRollSummary();
+  };
+  $('rep-load').onclick = loadAttendanceReport;
+  $('rep-subject').onchange = loadAttendanceReport;
+  $('rep-export').onclick = exportAttendanceReport;
+
+  onAttTermChange();
+}
+
+function isReportTab() {
+  return document.querySelector('.tab-btn.active')?.dataset.tab === 'report';
+}
+
+function onAttClassChange() {
+  att.students = []; att.studentsClass = null;
+  closeRoll();
+  loadWeek();
+  if (isReportTab()) loadAttendanceReport();
+}
+
+function currentWeekIndex() {
+  const today = toISO(new Date());
+  const i = att.weeks.findIndex(w => today >= w.from && dayNum(today) <= dayNum(w.from) + 6);
+  if (i >= 0) return i;
+  if (att.weeks.length && today > att.weeks[att.weeks.length - 1].to) return att.weeks.length - 1;
+  return 0;
+}
+
+function onAttTermChange() {
+  att.term = att.terms.find(t => String(t.id) === String($('at-term').value)) || null;
+  att.weeks = termWeeks(att.term);
+  att.weekIdx = currentWeekIndex();
+  $('wk-select').innerHTML = att.weeks.map((w, i) =>
+    `<option value="${i}">الأسبوع ${w.index} — ${fmtShort(w.days[0])}</option>`).join('');
+  closeRoll();
+  loadWeek();
+}
+
+function gotoWeek(i) {
+  if (i < 0 || i >= att.weeks.length) return;
+  att.weekIdx = i;
+  closeRoll();
+  loadWeek();
+}
+
+function updateWeekBar() {
+  const w = att.weeks[att.weekIdx];
+  $('wk-label').textContent = w ? `الأسبوع ${w.index} من ${att.weeks.length}` : '—';
+  $('wk-range').textContent = w ? `${fmtShort(w.days[0])} – ${fmtShort(w.days[4])}` : '';
+  $('wk-select').value = String(att.weekIdx);
+  $('wk-prev').disabled = att.weekIdx <= 0;
+  $('wk-next').disabled = att.weekIdx >= att.weeks.length - 1;
+}
+
+async function loadWeek() {
+  const wrap = $('week-grid-wrap');
+  const classId = $('at-class').value;
+  const w = att.weeks[att.weekIdx];
+  updateWeekBar();
+  if (!att.term || !w) {
+    if (!wrap.querySelector('.hint')) wrap.innerHTML = emptyState('🗓️', 'لا يوجد ترم محدد — أضف الترمات من لوحة التحكم ← الترمات والحصص');
+    return;
+  }
+  if (!classId) { wrap.innerHTML = emptyState('🏫', 'اختر الفصل لعرض جدول الأسبوع'); return; }
+
+  const token = ++att.loadToken;
+  wrap.innerHTML = emptyState('⏳', 'جاري التحميل...');
+  let rows;
+  try {
+    rows = await fetchAllRows(() => _supabase.from('attendance')
+      .select('id, student_id, att_date, period_no, status, note, subject_id, subjects(name)')
+      .eq('class_id', classId).gte('att_date', w.from).lte('att_date', w.to).order('id'));
+  } catch (e) {
+    if (token === att.loadToken) wrap.innerHTML = `<div class="hint">⚠️ ${esc(e.message)}</div>`;
+    return;
+  }
+  if (token !== att.loadToken) return;   // المستخدم غيّر الاختيار أثناء التحميل
+  att.weekRows = rows;
+  renderWeekGrid();
+  if (att.slot && att.slot.date >= w.from && att.slot.date <= w.to) openSlot(att.slot.date, att.slot.period, false);
+}
+
+function renderWeekGrid() {
+  const wrap = $('week-grid-wrap');
+  const w = att.weeks[att.weekIdx];
+  if (!w || !att.term) return;
+  const periods = Number(att.term.periods_per_day) || 7;
+  const today = toISO(new Date());
+
+  const map = {};
+  att.weekRows.forEach(r => {
+    const k = `${r.att_date}|${r.period_no}`;
+    const m = map[k] || (map[k] = { present: 0, absent: 0, late: 0, excused: 0, subject: r.subjects?.name || '', subject_id: r.subject_id });
+    m[r.status] = (m[r.status] || 0) + 1;
+  });
+  att.slotMap = map;
+
+  const head = w.days.map((d, i) => {
+    const iso = toISO(d);
+    return `<th class="${iso === today ? 'is-today' : ''}">${DAY_NAMES[i]}<small>${fmtShort(d)}${iso === today ? ' • اليوم' : ''}</small></th>`;
+  }).join('');
+
+  let body = '';
+  for (let p = 1; p <= periods; p++) {
+    body += `<tr><th class="period-h">الحصة ${p}</th>`;
+    body += w.days.map(d => {
+      const iso = toISO(d);
+      const sel = (att.slot && att.slot.date === iso && att.slot.period === p) ? ' selected' : '';
+      if (iso < att.term.start_date || iso > att.term.end_date)
+        return `<td><button class="slot disabled" disabled>خارج الترم</button></td>`;
+      const m = map[`${iso}|${p}`];
+      if (!m) {
+        if (iso > today) return `<td><button class="slot disabled" disabled title="لا يمكن رصد يوم قادم">—</button></td>`;
+        return `<td><button class="slot${sel}" data-date="${iso}" data-period="${p}">＋ رصد</button></td>`;
+      }
+      return `<td><button class="slot done${m.absent ? ' has-absent' : ''}${sel}" data-date="${iso}" data-period="${p}" title="${esc(m.subject || 'بدون مادة')}">
+        <span class="slot-subj">${esc(m.subject || 'بدون مادة')}</span>
+        <span class="slot-counts"><span class="c-p">✓${m.present + (m.excused || 0)}</span><span class="c-a">✗${m.absent}</span>${m.late ? `<span class="c-l">⏱${m.late}</span>` : ''}</span>
+      </button></td>`;
+    }).join('');
+    body += '</tr>';
+  }
+
+  wrap.innerHTML = `<table class="week-grid" style="min-width:560px;">
+    <thead><tr><th class="period-h"></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  wrap.querySelectorAll('.slot[data-date]').forEach(b =>
+    b.onclick = () => openSlot(b.dataset.date, Number(b.dataset.period), true));
+}
+
+async function ensureClassStudents(classId) {
+  if (att.studentsClass === classId) return att.students;
+  const { data, error } = await _supabase.from('students')
+    .select('id, full_name').eq('class_id', classId).eq('is_active', true).order('full_name');
+  if (error) throw error;
+  att.students = data || [];
+  att.studentsClass = classId;
+  return att.students;
+}
+
+function closeRoll() {
+  att.slot = null;
+  if ($('roll-card')) $('roll-card').style.display = 'none';
+}
+
+async function openSlot(date, period, scroll = true) {
+  const classId = $('at-class').value;
+  if (!classId) return;
+  att.slot = { date, period };
+  renderWeekGrid();
+
+  const card = $('roll-card');
+  const area = $('roll-area');
+  card.style.display = '';
+  const d = parseISO(date);
+  $('roll-title').textContent = `رصد يوم ${DAY_NAMES[d.getDay()]} ${fmtShort(d)} — الحصة ${period}`;
+  area.innerHTML = emptyState('⏳', 'جاري تحميل الطلاب...');
+
+  let students;
+  try { students = await ensureClassStudents(classId); }
+  catch (e) { area.innerHTML = `<div class="hint">⚠️ ${esc(e.message)}</div>`; return; }
+  if (!att.slot || att.slot.date !== date || att.slot.period !== period) return;
+
+  const existing = {};
+  att.weekRows.filter(r => r.att_date === date && r.period_no === period)
+    .forEach(r => { existing[String(r.student_id)] = r; });
+  const m = att.slotMap[`${date}|${period}`];
+  const slotSubjectId = m && m.subject_id != null ? String(m.subject_id) : '';
+  const canEdit = att.isStaff || !m || !slotSubjectId || att.mySubjectIds.has(slotSubjectId);
+  if (slotSubjectId && att.mySubjectIds.has(slotSubjectId)) $('at-subject').value = slotSubjectId;
+  att.slot.canEdit = canEdit;
+
+  $('roll-save').disabled = !canEdit;
+  $('roll-all-present').disabled = !canEdit;
+  $('roll-clear').disabled = !canEdit || !m;
+
+  if (!students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); updateRollSummary(); return; }
+
+  const dis = canEdit ? '' : 'disabled';
+  area.innerHTML = `
+    ${canEdit ? '' : `<div class="hint" style="margin:10px;">🔒 هذه الحصة مرصودة لمادة "${esc(m.subject)}" — للعرض فقط.</div>`}
+    ${!m && canEdit ? `<div class="hint" style="margin:10px;">💡 الكل محدد "حاضر" افتراضياً — غيّر الغائبين فقط ثم اضغط حفظ.</div>` : ''}
+    <table class="data-table">
+      <thead><tr><th style="width:44px;">#</th><th>اسم الطالب</th><th>الحالة</th><th>ملاحظة</th></tr></thead>
+      <tbody>
+        ${students.map((s, i) => {
+          const r = existing[String(s.id)];
+          const st = r?.status || 'present';
+          return `<tr data-sid="${s.id}" class="${st === 'absent' ? 'row-absent' : ''}">
+            <td>${i + 1}</td>
+            <td>${esc(s.full_name)}</td>
+            <td><div class="status-group">${Object.entries(ATT_STATUS).map(([k, v]) =>
+              `<label><input type="radio" name="st-${s.id}" value="${k}" ${st === k ? 'checked' : ''} ${dis}><span>${v.label}</span></label>`
+            ).join('')}</div></td>
+            <td><input type="text" class="form-control input-sm roll-note" value="${esc(r?.note || '')}" placeholder="اختياري" ${dis} style="min-width:140px;"></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+
+  area.querySelectorAll('input[type="radio"]').forEach(inp => inp.addEventListener('change', () => {
+    inp.closest('tr').classList.toggle('row-absent', inp.value === 'absent');
+    updateRollSummary();
+  }));
+  updateRollSummary();
+  if (scroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function updateRollSummary() {
+  const c = { present: 0, absent: 0, late: 0, excused: 0 };
+  document.querySelectorAll('#roll-area input[type="radio"]:checked').forEach(i => c[i.value]++);
+  $('roll-summary').innerHTML = `
+    <span class="badge badge-success">حاضر ${c.present}</span>
+    <span class="badge badge-danger">غائب ${c.absent}</span>
+    <span class="badge badge-warning">متأخر ${c.late}</span>
+    <span class="badge badge-info">بعذر ${c.excused}</span>`;
+}
+
+async function saveRoll() {
+  const s = att.slot;
+  if (!s?.canEdit) return;
+  const classId = $('at-class').value;
+  const subjectId = $('at-subject').value || null;
+  if (!att.isStaff && !subjectId) return toast('اختر المادة أولاً', 'warning');
+
+  const m = att.slotMap[`${s.date}|${s.period}`];
+  if (m && m.subject_id != null && subjectId && String(m.subject_id) !== String(subjectId)) {
+    const ok = await confirmDialog('تغيير مادة الحصة؟',
+      `الحصة مرصودة لمادة "${m.subject}". سيتم استبدالها بالمادة المختارة.`, 'نعم، استبدل');
+    if (!ok) return;
+  }
+
+  const rows = [...document.querySelectorAll('#roll-area tr[data-sid]')].map(tr => ({
+    student_id: tr.dataset.sid,
+    class_id: classId,
+    subject_id: subjectId,
+    att_date: s.date,
+    period_no: s.period,
+    status: tr.querySelector('input[type="radio"]:checked')?.value || 'present',
+    note: tr.querySelector('.roll-note')?.value.trim() || null
+  }));
+  if (!rows.length) return toast('لا يوجد طلاب', 'warning');
+
+  loadingDialog('جاري حفظ الحضور...');
+  const { error } = await _supabase.rpc('save_attendance_bulk', { p_rows: rows });
+  await closeDialog();
+  if (error) {
+    Swal2.fire({ icon: 'error', title: 'فشل الحفظ', text: error.message, customClass: { popup: 'swal-rtl' } });
+    return;
+  }
+  const absent = rows.filter(r => r.status === 'absent').length;
+  toast(`تم حفظ الحصة ✅ — ${rows.length} طالب، ${absent} غائب`, 'success');
+  await loadWeek();
+}
+
+async function clearRoll() {
+  const s = att.slot;
+  if (!s?.canEdit) return;
+  const ok = await confirmDialog('مسح رصد الحصة؟', 'سيتم حذف حضور كل الطلاب لهذه الحصة.', 'نعم، امسح');
+  if (!ok) return;
+  loadingDialog('جاري المسح...');
+  const { error } = await _supabase.rpc('clear_attendance_session', {
+    p_class_id: String($('at-class').value), p_date: s.date, p_period: s.period
+  });
+  await closeDialog();
+  if (error) return toast(error.message, 'error');
+  toast('تم مسح رصد الحصة', 'success');
+  await loadWeek();
+}
+
+// ---- تقرير الترم ----
+async function loadAttendanceReport() {
+  const area = $('rep-area');
+  const statsEl = $('rep-stats');
+  const classId = $('at-class').value;
+  if (!att.term || !classId) {
+    statsEl.innerHTML = '';
+    area.innerHTML = emptyState('📈', 'اختر الفصل والترم أولاً');
+    return;
+  }
+  const token = ++att.repToken;
+  statsEl.innerHTML = '';
+  area.innerHTML = emptyState('⏳', 'جاري تجهيز التقرير...');
+
+  let students, rows;
+  try {
+    students = await ensureClassStudents(classId);
+    const subj = $('rep-subject').value;
+    rows = await fetchAllRows(() => {
+      let q = _supabase.from('attendance')
+        .select('id, student_id, att_date, period_no, status')
+        .eq('class_id', classId)
+        .gte('att_date', att.term.start_date).lte('att_date', att.term.end_date)
+        .order('id');
+      if (subj) q = q.eq('subject_id', subj);
+      return q;
+    });
+  } catch (e) {
+    area.innerHTML = `<div class="hint">⚠️ ${esc(e.message)}</div>`;
+    return;
+  }
+  if (token !== att.repToken) return;
+
+  const weeks = att.weeks;
+  const firstDay = weeks.length ? dayNum(weeks[0].from) : 0;
+  const sessions = new Set();
+  const by = {};
+  students.forEach(s => {
+    by[String(s.id)] = { name: s.full_name, present: 0, absent: 0, late: 0, excused: 0, total: 0, weeks: new Array(weeks.length).fill(0) };
+  });
+  rows.forEach(r => {
+    const st = by[String(r.student_id)];
+    if (!st) return;   // طالب اتنقل أو اتعطل
+    sessions.add(`${r.att_date}|${r.period_no}`);
+    st[r.status]++;
+    st.total++;
+    if (r.status === 'absent') {
+      const wi = Math.floor((dayNum(r.att_date) - firstDay) / 7);
+      if (wi >= 0 && wi < weeks.length) st.weeks[wi]++;
+    }
+  });
+
+  const list = students.map(s => {
+    const st = by[String(s.id)];
+    st.rate = st.total ? Math.round(((st.total - st.absent) / st.total) * 1000) / 10 : null;
+    return st;
+  });
+  const totalAbs = list.reduce((a, s) => a + s.absent, 0);
+  const rated = list.filter(s => s.rate !== null);
+  const avg = rated.length ? Math.round(rated.reduce((a, s) => a + s.rate, 0) / rated.length * 10) / 10 : 0;
+  const atRisk = rated.filter(s => s.rate < 85).length;
+  const lastWeek = weeks.reduce((acc, w, i) => (w.from <= toISO(new Date()) ? i : acc), -1);
+  const shownWeeks = weeks.slice(0, Math.max(lastWeek + 1, 1));
+
+  att.report = { list, weeks: shownWeeks };
+
+  statsEl.innerHTML = `
+    <div class="stat"><div class="stat-icon">🗓️</div><div><div class="stat-value">${sessions.size}</div><div class="stat-label">حصة مرصودة</div></div></div>
+    <div class="stat is-success"><div class="stat-icon">✅</div><div><div class="stat-value">${avg}%</div><div class="stat-label">متوسط نسبة الحضور</div></div></div>
+    <div class="stat is-danger"><div class="stat-icon">❌</div><div><div class="stat-value">${totalAbs}</div><div class="stat-label">إجمالي حالات الغياب</div></div></div>
+    <div class="stat is-warning"><div class="stat-icon">⚠️</div><div><div class="stat-value">${atRisk}</div><div class="stat-label">طلاب حضورهم أقل من 85%</div></div></div>`;
+
+  if (!students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); return; }
+  if (!rows.length) { area.innerHTML = emptyState('📭', 'لا يوجد رصد حضور في هذا الترم بعد'); return; }
+
+  area.innerHTML = `
+    <table class="data-table">
+      <thead><tr>
+        <th>#</th><th>الطالب</th>
+        <th class="num">حاضر</th><th class="num">غائب</th><th class="num">متأخر</th><th class="num">بعذر</th>
+        <th class="num">الحصص</th><th>نسبة الحضور</th>
+        ${shownWeeks.map(w => `<th class="num" title="غياب الأسبوع ${w.index} (${fmtShort(w.days[0])})">أ${w.index}</th>`).join('')}
+      </tr></thead>
+      <tbody>
+        ${list.map((s, i) => {
+          const lvl = s.rate === null ? '' : (s.rate >= 90 ? '' : s.rate >= 75 ? 'mid' : 'low');
+          return `<tr>
+            <td>${i + 1}</td>
+            <td>${esc(s.name)}</td>
+            <td class="num">${s.present}</td>
+            <td class="num">${s.absent ? `<span class="badge badge-danger">${s.absent}</span>` : 0}</td>
+            <td class="num">${s.late}</td>
+            <td class="num">${s.excused}</td>
+            <td class="num">${s.total}</td>
+            <td>${s.rate === null ? '<span class="muted">—</span>' : `
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="pct-bar ${lvl}"><i style="width:${s.rate}%"></i></div><b>${s.rate}%</b>
+              </div>`}</td>
+            ${shownWeeks.map((w, wi) => `<td class="num">${s.weeks[wi] ? `<span class="badge badge-danger">${s.weeks[wi]}</span>` : '<span class="muted">·</span>'}</td>`).join('')}
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    <p class="muted" style="padding:8px 12px; margin:0;">أ1، أ2… = عدد حصص الغياب في كل أسبوع. نسبة الحضور = (الحصص − الغياب) ÷ الحصص المرصودة.</p>`;
+}
+
+function exportAttendanceReport() {
+  if (!att.report?.list?.length) return toast('حمّل التقرير أولاً', 'warning');
+  const { list, weeks } = att.report;
+  const headers = ['#', 'الطالب', 'حاضر', 'غائب', 'متأخر', 'بعذر', 'الحصص المرصودة', 'نسبة الحضور %',
+    ...weeks.map(w => `غياب أسبوع ${w.index}`)];
+  const rows = list.map((s, i) => [i + 1, s.name, s.present, s.absent, s.late, s.excused, s.total, s.rate ?? '',
+    ...weeks.map((w, wi) => s.weeks[wi] || 0)]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws['!cols'] = headers.map((h, i) => ({ wch: i === 1 ? 30 : 12 }));
+  ws['!views'] = [{ RTL: true }];
+  const wb = XLSX.utils.book_new();
+  wb.Workbook = { Views: [{ RTL: true }] };
+  XLSX.utils.book_append_sheet(wb, ws, 'الحضور');
+  const cls = $('at-class').selectedOptions[0]?.text || 'فصل';
+  XLSX.writeFile(wb, `حضور_${cls}_${att.term?.name || ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '-'));
+  toast('تم التصدير ✅', 'success');
+}
+
 // ============================ Router ============================
 document.addEventListener('DOMContentLoaded', async () => {
   const page = document.body.dataset.page;
@@ -1888,6 +2503,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (page === 'admin')        await initAdminPage();
     if (page === 'dashboard')    await initTeacherDashboard();
     if (page === 'certificates') await initCertificatesPage();
+    if (page === 'attendance')   await initAttendancePage();
   } catch (e) {
     console.error(e);
     Swal2.fire({ icon: 'error', title: 'خطأ غير متوقع', text: e.message, customClass: { popup: 'swal-rtl' } });

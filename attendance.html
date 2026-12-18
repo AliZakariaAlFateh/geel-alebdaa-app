@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1ea8a4">
+  <title>الحضور والغياب — مدارس جيل الإبداع</title>
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body data-page="attendance">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="dashboard.html">
+        <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
+        <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="القائمة">☰</button>
+      <nav class="app-nav">
+        <a href="dashboard.html" data-nav="dashboard">📝 إدخال الدرجات</a>
+        <a href="attendance.html" data-nav="attendance">🗓️ الحضور والغياب</a>
+        <a href="admin.html" data-nav="admin" data-roles="admin,employee">⚙️ لوحة التحكم</a>
+        <a href="index.html" data-nav="certificates" data-roles="admin">🎓 الشهادات</a>
+      </nav>
+      <div class="user-chip">
+        <span class="user-avatar" id="user-avatar">؟</span>
+        <span class="user-meta"><span id="user-name"></span><span class="role-pill" id="role-badge"></span></span>
+        <button class="btn-logout" type="button" onclick="logout()">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>الحضور والغياب</h1>
+        <p>رصد الحضور لكل حصة، لكل فصل، أسبوعاً بأسبوع على مدار الترم.</p>
+      </div>
+    </div>
+
+    <section class="card">
+      <h3>اختيار الفصل</h3>
+      <div class="grid-3">
+        <div class="form-group"><label for="at-stage">المرحلة</label><select id="at-stage" class="form-control"></select></div>
+        <div class="form-group"><label for="at-grade">الصف</label><select id="at-grade" class="form-control"><option value="">اختر الصف</option></select></div>
+        <div class="form-group"><label for="at-class">الفصل</label><select id="at-class" class="form-control"><option value="">اختر الفصل</option></select></div>
+        <div class="form-group"><label for="at-subject">المادة</label><select id="at-subject" class="form-control"></select></div>
+        <div class="form-group"><label for="at-term">الترم</label><select id="at-term" class="form-control"></select></div>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="week">🗓️ الأسبوع ورصد الحصص</button>
+      <button class="tab-btn" data-tab="report">📈 تقرير الترم</button>
+    </div>
+
+    <!-- ============ Week view ============ -->
+    <div class="tab-panel active" data-panel="week">
+      <section class="card">
+        <div class="week-bar">
+          <div class="week-nav">
+            <button type="button" class="btn btn-secondary btn-sm" id="wk-prev" title="الأسبوع السابق">→ السابق</button>
+            <div>
+              <div class="week-label" id="wk-label">—</div>
+              <div class="week-range" id="wk-range"></div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="wk-next" title="الأسبوع التالي">التالي ←</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="wk-select" class="form-control" style="width:auto; min-width:150px;"></select>
+            <button type="button" class="btn btn-ghost btn-sm" id="wk-today">📍 الأسبوع الحالي</button>
+          </div>
+        </div>
+
+        <div class="legend" style="margin-bottom:8px;">
+          <span><i style="background:#fff;border:1px dashed #cfd9db"></i>لم تُرصد</span>
+          <span><i style="background:#d3f2f0"></i>تم الرصد</span>
+          <span><i style="background:#fdecec;border:1px solid #e5484d"></i>بها غياب</span>
+          <span>اضغط على أي حصة لرصدها أو تعديلها</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <div id="week-grid-wrap">
+            <div class="empty-state"><span class="icon">🏫</span>اختر الفصل والترم لعرض جدول الأسبوع</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="roll-card" style="display:none;">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title" id="roll-title">رصد الحصة</h3>
+            <div class="roll-summary" id="roll-summary"></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="roll-all-present">✅ الكل حاضر</button>
+            <button type="button" class="btn btn-sm btn-danger" id="roll-clear" title="مسح رصد هذه الحصة">🗑️ مسح الرصد</button>
+            <button type="button" class="btn" id="roll-save">💾 حفظ الحصة</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <div id="roll-area"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ Term report ============ -->
+    <div class="tab-panel" data-panel="report">
+      <section class="card">
+        <div class="card-head">
+          <h3 class="card-title">تقرير حضور الترم للفصل</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="rep-subject" class="form-control" style="width:auto; min-width:160px;"></select>
+            <button type="button" class="btn" id="rep-load">🔄 تحديث</button>
+            <button type="button" class="btn btn-secondary" id="rep-export">⬇️ تصدير Excel</button>
+          </div>
+        </div>
+        <div class="stats" id="rep-stats"></div>
+        <div class="table-scroll">
+          <div id="rep-area">
+            <div class="empty-state"><span class="icon">📈</span>اختر الفصل والترم ثم اضغط تحديث</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="supabase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

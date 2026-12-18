@@ -2,358 +2,426 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1ea8a4">
   <title>لوحة التحكم — مدارس جيل الإبداع</title>
-  <link rel="shortcut icon" type="image/x-icon" href="https://geel-alebdaa-app.vercel.app/Images/Logo_For_GeelEbdaa_School.png" asp-append-version="true">
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body data-page="admin">
-  <header>
-    <div>
-      <h1 style="display:inline;">لوحة التحكم — مدارس جيل الإبداع</h1>
-      <span class="user">مرحباً، <span id="user-name"></span></span>
-    </div>
-    <div>
-      <img src="Images/logo-Geel_Ebdaa_3.png
-          " width="100" height="70">
-    </div>
-    <div>
-      <a href="index.html" class="btn btn-secondary" style="text-decoration:none;">الشهادات</a>
-      <a href="dashboard.html" class="btn btn-secondary" style="text-decoration:none;">إدخال الدرجات</a>
-      <button class="btn btn-danger" onclick="logout()">خروج</button>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="dashboard.html">
+        <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
+        <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="القائمة">☰</button>
+      <nav class="app-nav">
+        <a href="dashboard.html" data-nav="dashboard">📝 إدخال الدرجات</a>
+        <a href="attendance.html" data-nav="attendance">🗓️ الحضور والغياب</a>
+        <a href="admin.html" data-nav="admin" data-roles="admin,employee">⚙️ لوحة التحكم</a>
+        <a href="index.html" data-nav="certificates" data-roles="admin">🎓 الشهادات</a>
+      </nav>
+      <div class="user-chip">
+        <span class="user-avatar" id="user-avatar">؟</span>
+        <span class="user-meta"><span id="user-name"></span><span class="role-pill" id="role-badge"></span></span>
+        <button class="btn-logout" type="button" onclick="logout()">خروج</button>
+      </div>
     </div>
   </header>
   <!-- Ali Zakaryaa AlGuhny ... -->
-  <div class="container">
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="classes">المراحل والصفوف والفصول</button>
-      <button class="tab-btn" data-tab="subjects">المواد</button>
-      <button class="tab-btn" data-tab="teachers">المدرسين</button>
-      <button class="tab-btn" data-tab="assign">إسناد المواد</button>
-      <button class="tab-btn" data-tab="students">الطلاب</button>
-      <button class="tab-btn" data-tab="grades">عرض الدرجات</button>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>لوحة التحكم</h1>
+        <p>إدارة الهيكل الدراسي والمواد والمدرسين والطلاب والترمات.</p>
+      </div>
+    </div>
+
+    <div class="stats" id="admin-stats">
+      <div class="stat"><div class="stat-icon">🏫</div><div><div class="stat-value" id="st-classes">—</div><div class="stat-label">فصل دراسي</div></div></div>
+      <div class="stat is-info"><div class="stat-icon">👨‍🎓</div><div><div class="stat-value" id="st-students">—</div><div class="stat-label">طالب</div></div></div>
+      <div class="stat is-warning"><div class="stat-icon">👨‍🏫</div><div><div class="stat-value" id="st-teachers">—</div><div class="stat-label">مدرس / موظف</div></div></div>
+      <div class="stat is-success"><div class="stat-icon">📚</div><div><div class="stat-value" id="st-subjects">—</div><div class="stat-label">مادة</div></div></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="classes">🏫 المراحل والصفوف والفصول</button>
+      <button class="tab-btn" data-tab="subjects">📚 المواد</button>
+      <button class="tab-btn" data-tab="teachers">👨‍🏫 المدرسين</button>
+      <button class="tab-btn" data-tab="assign">🔗 إسناد المواد</button>
+      <button class="tab-btn" data-tab="students">👨‍🎓 الطلاب</button>
+      <button class="tab-btn" data-tab="grades">📊 عرض الدرجات</button>
+      <button class="tab-btn" data-tab="terms">🗓️ الترمات والحصص</button>
     </div>
 
     <!-- ============ Classes Tab ============ -->
     <div class="tab-panel active" data-panel="classes">
-      <div class="card">
-        <h3>1) إضافة مرحلة</h3>
-        <form id="stage-form" class="grid-2">
-          <div class="form-group">
-            <label>اسم المرحلة</label>
-            <input type="text" id="stage-name" class="form-control" placeholder="المرحلة المتوسطة" required>
-          </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إضافة المرحلة</button>
-          </div>
-        </form>
+      <div class="grid-3" style="align-items:stretch; gap:18px;">
+        <section class="card" style="margin:0;">
+          <h3>1) إضافة مرحلة</h3>
+          <form id="stage-form">
+            <div class="form-group">
+              <label for="stage-name">اسم المرحلة</label>
+              <input type="text" id="stage-name" class="form-control" placeholder="المرحلة المتوسطة" required>
+            </div>
+            <button class="btn btn-block" type="submit">➕ إضافة المرحلة</button>
+          </form>
+        </section>
+
+        <section class="card" style="margin:0;">
+          <h3>2) إضافة صف</h3>
+          <form id="grade-form">
+            <div class="form-group">
+              <label for="stage-select-for-grade">المرحلة</label>
+              <select id="stage-select-for-grade" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="grade-name">اسم الصف</label>
+              <input type="text" id="grade-name" class="form-control" placeholder="الصف الأول المتوسط" required>
+            </div>
+            <button class="btn btn-block" type="submit">➕ إضافة الصف</button>
+          </form>
+        </section>
+
+        <section class="card" style="margin:0;">
+          <h3>3) إضافة فصل</h3>
+          <form id="class-form">
+            <div class="form-group">
+              <label for="gl-stage">الصف (المرحلة / الصف)</label>
+              <select id="gl-stage" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="class-name">اسم الفصل</label>
+              <input type="text" id="class-name" class="form-control" placeholder="فصل 1" required>
+            </div>
+            <button class="btn btn-block" type="submit">➕ إضافة الفصل</button>
+          </form>
+        </section>
       </div>
 
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد المراحل من Excel</h3>
-          <button type="button" id="stages-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="stages-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="stages-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
+      <details class="collapsible" style="margin-top:18px;">
+        <summary>📥 الاستيراد من Excel (مراحل / صفوف / فصول)</summary>
+        <div class="collapsible-body">
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد المراحل</h3>
+              <button type="button" id="stages-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="stages-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="stages-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
+          </div>
 
-      <div class="card">
-        <h3>2) إضافة صف</h3>
-        <form id="grade-form" class="grid-2">
-          <div class="form-group">
-            <label>المرحلة</label>
-            <select id="stage-select-for-grade" class="form-control" required></select>
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد الصفوف</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="grades-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام المراحل</button>
+                <button type="button" id="grades-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              </div>
+            </div>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>stage_id</code> , <code>name</code> , <code>sort_order</code></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="grades-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="grades-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
           </div>
-          <div class="form-group">
-            <label>اسم الصف</label>
-            <input type="text" id="grade-name" class="form-control" placeholder="الصف الأول المتوسط" required>
-          </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إضافة الصف</button>
-          </div>
-        </form>
-      </div>
 
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد الصفوف من Excel</h3>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="grades-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام المراحل</button>
-            <button type="button" id="grades-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد الفصول</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="classes-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الصفوف</button>
+                <button type="button" id="classes-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              </div>
+            </div>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>grade_level_id</code> , <code>name</code></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="classes-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="classes-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
           </div>
         </div>
-        <p class="muted" style="margin-top:8px;">الأعمدة: <code>stage_id</code> , <code>name</code> , <code>sort_order</code></p>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="grades-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="grades-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <h3>3) إضافة فصل</h3>
-        <form id="class-form" class="grid-2">
-          <div class="form-group">
-            <label>الصف (المرحلة / الصف)</label>
-            <select id="gl-stage" class="form-control" required></select>
-          </div>
-          <div class="form-group">
-            <label>اسم الفصل</label>
-            <input type="text" id="class-name" class="form-control" placeholder="فصل 1" required>
-          </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إضافة الفصل</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد الفصول من Excel</h3>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="classes-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الصفوف</button>
-            <button type="button" id="classes-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
-          </div>
-        </div>
-        <p class="muted" style="margin-top:8px;">الأعمدة: <code>grade_level_id</code> , <code>name</code></p>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="classes-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="classes-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
-
-      <div class="card">
+      <section class="card">
         <h3>الشجرة الكاملة</h3>
-        <div class="table-scroll">
+        <div class="table-scroll" style="border:0;">
           <div id="stages-tree"></div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ============ Subjects Tab ============ -->
-    <!-- <div class="tab-panel" data-panel="subjects">
-      <div class="card">
+    <div class="tab-panel" data-panel="subjects">
+      <section class="card">
         <h3>إضافة مادة</h3>
-        <form id="subject-form" class="grid-2">
+        <form id="subject-form" class="grid-4">
           <div class="form-group">
-            <label>اسم المادة</label>
+            <label for="subject-name">اسم المادة</label>
             <input type="text" id="subject-name" class="form-control" placeholder="تقنية رقمية" required>
           </div>
           <div class="form-group">
-            <label>الدرجة القصوى</label>
+            <label for="subject-max">الدرجة القصوى للاختبار</label>
             <input type="number" id="subject-max" class="form-control" value="100" min="1">
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit">إضافة المادة</button>
+          <div class="form-group">
+            <label for="subject-absence-max">الدرجة القصوى للغياب</label>
+            <input type="number" id="subject-absence-max" class="form-control" value="5" min="0">
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit">➕ إضافة المادة</button>
           </div>
         </form>
-      </div> -->
+      </section>
 
-
-       
-      
-      <form id="subject-form" class="grid-3">
-  <div class="form-group">
-    <label>اسم المادة</label>
-    <input type="text" id="subject-name" class="form-control" placeholder="تقنية رقمية" required>
-  </div>
-  <div class="form-group">
-    <label>الدرجة القصوى للاختبار</label>
-    <input type="number" id="subject-max" class="form-control" value="100" min="1">
-  </div>
-  <div class="form-group">
-    <label>الدرجة القصوى للغياب</label>
-    <input type="number" id="subject-absence-max" class="form-control" value="5" min="0">
-  </div>
-  <div style="display:flex; align-items:flex-end;">
-    <button class="btn" type="submit" style="margin-bottom:15px">إضافة المادة</button>
-  </div>
-</form>
-
-
-
-
-
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد المواد من Excel</h3>
-          <button type="button" id="subjects-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+      <details class="collapsible">
+        <summary>📥 استيراد المواد من Excel</summary>
+        <div class="collapsible-body">
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد المواد</h3>
+              <button type="button" id="subjects-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="subjects-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="subjects-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
+          </div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="subjects-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="subjects-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
+      </details>
 
-      <div class="card">
+      <section class="card">
         <h3>قائمة المواد</h3>
         <div class="table-scroll">
           <div id="subjects-list"></div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ============ Teachers Tab ============ -->
     <div class="tab-panel" data-panel="teachers">
-      <div class="card">
+      <section class="card">
         <h3>إضافة مدرس / موظف</h3>
-        <p class="muted">تنبيه: تأكد من تعطيل "Confirm email" في Supabase Auth ليستطيع المدرس الدخول فوراً.</p>
-        <form id="teacher-form" class="grid-2">
+        <form id="teacher-form" class="grid-4">
           <div class="form-group">
-            <label>الاسم الكامل</label>
+            <label for="teacher-name">الاسم الكامل</label>
             <input type="text" id="teacher-name" class="form-control" required>
           </div>
           <div class="form-group">
-            <label>البريد الإلكتروني</label>
-            <input type="email" id="teacher-email" class="form-control" required>
+            <label for="teacher-email">البريد الإلكتروني</label>
+            <input type="email" id="teacher-email" class="form-control" required dir="ltr">
           </div>
           <div class="form-group">
-            <label>كلمة المرور المؤقتة</label>
-            <input type="text" id="teacher-password" class="form-control" placeholder="ChangeMe@123">
+            <label for="teacher-password">كلمة المرور المؤقتة</label>
+            <input type="text" id="teacher-password" class="form-control" placeholder="ChangeMe@123" dir="ltr">
           </div>
           <div class="form-group">
-            <label>الدور</label>
+            <label for="teacher-role">الدور</label>
             <select id="teacher-role" class="form-control">
               <option value="teacher">مدرس</option>
               <option value="employee">موظف</option>
               <option value="admin">مدير</option>
             </select>
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إضافة المدرس</button>
+          <div class="form-actions">
+            <button class="btn" type="submit">➕ إضافة</button>
           </div>
         </form>
-      </div>
+        <p class="hint">💡 تأكد من تعطيل "Confirm email" في Supabase Auth ليستطيع المدرس الدخول فوراً.</p>
+      </section>
 
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد المدرسين من Excel</h3>
-          <button type="button" id="teachers-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+      <details class="collapsible">
+        <summary>📥 استيراد المدرسين من Excel</summary>
+        <div class="collapsible-body">
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد المدرسين</h3>
+              <button type="button" id="teachers-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+            </div>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>full_name</code> , <code>email</code> , <code>password</code> , <code>role</code></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="teachers-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="teachers-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
+          </div>
         </div>
-        <p class="muted" style="margin-top:8px;">الأعمدة: <code>full_name</code> , <code>email</code> , <code>password</code> , <code>role</code></p>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="teachers-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="teachers-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
+      </details>
 
-      <div class="card">
+      <section class="card">
         <h3>قائمة المدرسين</h3>
         <div class="table-scroll">
           <div id="teachers-list"></div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ============ Assign Tab ============ -->
     <div class="tab-panel" data-panel="assign">
-      <div class="card">
+      <section class="card">
         <h3>إسناد مادة لمدرس</h3>
-        <form id="assign-form" class="grid-2">
+        <form id="assign-form" class="grid-3">
           <div class="form-group">
-            <label>المدرس</label>
+            <label for="assign-teacher">المدرس</label>
             <select id="assign-teacher" class="form-control" required></select>
           </div>
           <div class="form-group">
-            <label>المادة</label>
+            <label for="assign-subject">المادة</label>
             <select id="assign-subject" class="form-control" required></select>
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إسناد</button>
+          <div class="form-actions">
+            <button class="btn" type="submit">🔗 إسناد</button>
           </div>
         </form>
-      </div>
-      <div class="card">
+      </section>
+      <section class="card">
         <h3>الإسنادات الحالية</h3>
         <div class="table-scroll">
           <div id="assign-list"></div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ============ Students Tab ============ -->
     <div class="tab-panel" data-panel="students">
-      <div class="card">
+      <section class="card">
         <h3>إضافة طالب</h3>
-        <form id="student-form" class="grid-3">
+        <form id="student-form" class="grid-4">
           <div class="form-group">
-            <label>الاسم الكامل</label>
+            <label for="student-name">الاسم الكامل</label>
             <input type="text" id="student-name" class="form-control" required>
           </div>
           <div class="form-group">
-            <label>الفصل</label>
+            <label for="student-class">الفصل</label>
             <select id="student-class" class="form-control" required></select>
           </div>
           <div class="form-group">
-            <label>رقم الهوية (اختياري)</label>
+            <label for="student-nid">رقم الهوية (اختياري)</label>
             <input type="text" id="student-nid" class="form-control">
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button class="btn" type="submit" style="margin-bottom:15px">إضافة الطالب</button>
+          <div class="form-actions">
+            <button class="btn" type="submit">➕ إضافة الطالب</button>
           </div>
         </form>
-      </div>
+      </section>
 
-      <div class="card excel-import">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0;">📥 استيراد الطلاب من Excel</h3>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="students-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الفصول</button>
-            <button type="button" id="students-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+      <details class="collapsible">
+        <summary>📥 استيراد الطلاب من Excel</summary>
+        <div class="collapsible-body">
+          <div class="card excel-import">
+            <div class="card-head">
+              <h3>استيراد الطلاب</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="students-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الفصول</button>
+                <button type="button" id="students-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              </div>
+            </div>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>class_id</code> , <code>full_name</code> , <code>national_id</code></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="students-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
+              <button type="button" id="students-import-btn" class="btn">📤 رفع ومعاينة</button>
+            </div>
           </div>
         </div>
-        <p class="muted" style="margin-top:8px;">الأعمدة: <code>class_id</code> , <code>full_name</code> , <code>national_id</code></p>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-          <input type="file" id="students-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-          <button type="button" id="students-import-btn" class="btn">📤 رفع ومعاينة</button>
-        </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <h3>قائمة الطلاب</h3>
+      <section class="card">
+        <div class="card-head">
+          <h3 class="card-title">قائمة الطلاب</h3>
+          <input type="search" id="students-search" class="form-control" placeholder="🔍 بحث بالاسم أو الفصل..." style="max-width:280px;">
+        </div>
         <div class="table-scroll">
           <div id="students-list"></div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ============ Grades View Tab ============ -->
     <div class="tab-panel" data-panel="grades">
-      <div class="card">
+      <section class="card">
         <h3>عرض الدرجات</h3>
         <div class="grid-3">
           <div class="form-group">
-            <label>الفصل</label>
+            <label for="gv-class">الفصل</label>
             <select id="gv-class" class="form-control"></select>
           </div>
           <div class="form-group">
-            <label>المادة</label>
+            <label for="gv-subject">المادة</label>
             <select id="gv-subject" class="form-control"></select>
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button id="gv-load" class="btn" style="margin-bottom:15px">عرض</button>
+          <div class="form-actions">
+            <button id="gv-load" class="btn">🔍 عرض</button>
           </div>
         </div>
-      </div>
-      <div class="card">
+      </section>
+      <section class="card">
         <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
                 <th>الطالب</th><th>الفصل</th><th>المادة</th>
-                <th>الترم</th><th>الدرجة</th><th>درجة الغياب</th><th>المدرس</th>
+                <th>الترم</th><th class="num">الدرجة</th><th class="num">درجة الغياب</th><th>المدرس</th>
               </tr>
             </thead>
             <tbody id="gv-tbody"></tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
-  </div>
+
+    <!-- ============ Terms Tab ============ -->
+    <div class="tab-panel" data-panel="terms">
+      <section class="card">
+        <h3>الترمات الدراسية</h3>
+        <p class="muted" style="margin-top:-6px;">
+          حدّد تاريخ بداية ونهاية كل ترم وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (الأحد ← الخميس) تلقائياً في صفحة الحضور.
+        </p>
+        <form id="term-form" class="grid-4">
+          <div class="form-group">
+            <label for="term-code">الكود</label>
+            <select id="term-code" class="form-control">
+              <option value="term1">term1 — الترم الأول</option>
+              <option value="term2">term2 — الترم الثاني</option>
+              <option value="term3">term3 — الترم الثالث</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="term-name">الاسم</label>
+            <input type="text" id="term-name" class="form-control" placeholder="الترم الأول" required>
+          </div>
+          <div class="form-group">
+            <label for="term-start">تاريخ البداية</label>
+            <input type="date" id="term-start" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="term-end">تاريخ النهاية</label>
+            <input type="date" id="term-end" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="term-periods">عدد الحصص اليومية</label>
+            <input type="number" id="term-periods" class="form-control" value="7" min="1" max="12">
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit">💾 حفظ الترم</button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h3>الترمات الحالية</h3>
+        <div class="table-scroll">
+          <div id="terms-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <!-- ============ IMPORT PREVIEW MODAL ============ -->
   <div id="import-modal" class="modal-overlay" style="display:none;">
@@ -364,7 +432,7 @@
       </div>
       <div class="modal-body">
         <p class="muted" style="margin-top:0;">
-          ✏️ يمكنك تعديل أي خلية قبل الحفظ. الصفوف اللي فيها <span style="color:#ef4444;">⚠️</span>
+          ✏️ يمكنك تعديل أي خلية قبل الحفظ. الصفوف اللي فيها <span style="color:#e5484d;">⚠️</span>
           محتاجة تعديل — اختر من القائمة المنسدلة.
         </p>
         <div class="modal-table-wrap">
@@ -384,15 +452,7 @@
     </div>
   </div>
 
-    <script src="supabase-config.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="app.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
-
-
-
-
-
-

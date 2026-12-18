@@ -3,48 +3,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1ea8a4">
   <title>تسجيل الدخول — مدارس جيل الإبداع</title>
-  <link rel="shortcut icon" type="image/x-icon" href="https://geel-alebdaa-app.vercel.app/Images/Logo_For_GeelEbdaa_School.png" asp-append-version="true">
-  <!-- كود معاينة الرابط في واتساب والسوشيال ميديا -->
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <!-- معاينة الرابط في واتساب والسوشيال ميديا -->
   <meta property="og:title" content="الشهادات - مدارس جيل الإبداع" />
-  <meta property="og:description" content="منصة استخراج الشهادات لمدارس جيل الإبداع" />
+  <meta property="og:description" content="منصة الدرجات والحضور لمدارس جيل الإبداع" />
   <meta property="og:url" content="https://geel-alebdaa-app.vercel.app/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="مدارس جيل الإبداع" />
-
-  <!-- ضيف الأسطر دي عشان تحل التحذير وتحدد أبعاد الصورة -->
-  <!-- غير اللينك ده بلينك صورة الشعار بتاعك الحقيقي على الموقع -->
-  <meta property="og:image" content="https://geel-alebdaa-app.vercel.app/Images/Logo_For_GeelEbdaa_School.png" /> 
+  <meta property="og:image" content="https://geel-alebdaa-app.vercel.app/Images/Logo_For_GeelEbdaa_School.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="شعار مدارس جيل الإبداع" />
-  <!-- يفضل تحط لينك صورة الشعار بتاع المدرسة هنا علشان تظهر في المعاينة -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body data-page="login">
-  <div class="container" style="max-width: 430px; margin-top: 80px;">
-    <div class="card">
-      <h2 style="text-align:center;">مدارس جيل</h2>
-      <img src="Images/logo-Geel_Ebdaa_3.png"  width="100" height="70" style="display: flex;position: relative;right: 36%;">
-      <h2 style="text-align:center;"> الإبداع بنين</h2>
-      <h3 style="text-align:center; color: var(--muted); font-weight:400;">تسجيل الدخول</h3>
-      <form id="login-form">
-        <div class="form-group">
-          <label>البريد الإلكتروني:</label>
-          <input type="email" id="email" class="form-control" required>
-        </div>
-        <div class="form-group">
-          <label>كلمة المرور:</label>
-          <input type="password" id="password" class="form-control" required>
-        </div>
-        <button type="submit" class="btn" style="width:100%;">دخول</button>
-      </form>
-      <p id="error-msg" style="color: var(--danger); text-align:center; margin-top:14px;"></p>
+  <main class="login-card">
+    <div class="login-hero">
+      <img src="Images/logo-Geel_Ebdaa_3.png" alt="شعار مدارس جيل الإبداع">
+      <h1>مدارس جيل الإبداع</h1>
+      <p>منصة رصد الدرجات والحضور</p>
     </div>
-  </div>
+    <div class="login-body">
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="email">البريد الإلكتروني</label>
+          <div class="input-icon">
+            <span class="icon">✉️</span>
+            <input type="email" id="email" class="form-control" autocomplete="username" placeholder="name@school.com" required dir="ltr">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="password">كلمة المرور</label>
+          <div class="input-icon">
+            <span class="icon">🔒</span>
+            <input type="password" id="password" class="form-control" autocomplete="current-password" placeholder="••••••••" required dir="ltr">
+            <button type="button" class="toggle-pass" aria-label="إظهار كلمة المرور"
+              onclick="const p=document.getElementById('password');p.type=p.type==='password'?'text':'password';">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-lg">تسجيل الدخول</button>
+      </form>
+      <p id="error-msg" role="alert"></p>
+    </div>
+    <div class="login-foot">© مدارس جيل الإبداع — بنين</div>
+  </main>
   <script src="supabase-config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="app.js"></script>
 </body>
 </html>
