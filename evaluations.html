@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1ea8a4">
+  <title>التقييم الأسبوعي — مدارس جيل الإبداع</title>
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body data-page="evaluations">
+  <div id="app-shell"></div>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>التقييم الأسبوعي</h1>
+        <p>قيّم طلاب فصولك كل أسبوع في مادتك — يظهر التقييم في ملف الطالب.</p>
+      </div>
+    </div>
+
+    <section class="card">
+      <h3>اختيار الفصل والأسبوع</h3>
+      <div class="grid-3">
+        <div class="form-group"><label for="ev-stage">المرحلة</label><select id="ev-stage" class="form-control"></select></div>
+        <div class="form-group"><label for="ev-grade">الصف</label><select id="ev-grade" class="form-control"></select></div>
+        <div class="form-group"><label for="ev-class">الفصل</label><select id="ev-class" class="form-control"></select></div>
+        <div class="form-group"><label for="ev-subject">المادة</label><select id="ev-subject" class="form-control"></select></div>
+        <div class="form-group"><label for="ev-week">الأسبوع</label><select id="ev-week" class="form-control"></select></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">تقييم الطلاب</h3>
+          <p class="muted" style="margin:0;">أسبوع <span id="ev-range"></span></p>
+        </div>
+        <button type="button" id="ev-save" class="btn" disabled>💾 حفظ التقييم</button>
+      </div>
+      <div class="table-scroll">
+        <div id="ev-area"><div class="empty-state"><span class="icon">⭐</span>اختر الفصل والمادة لبدء التقييم</div></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/core/logger.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/components/class-picker.js"></script>
+  <script src="js/components/student-card.js"></script>
+  <script src="js/pages/evaluations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

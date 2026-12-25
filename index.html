@@ -20,30 +20,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="certificate.css">
+  <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body data-page="certificates">
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a class="brand" href="dashboard.html">
-        <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
-        <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
-      </a>
-      <button class="nav-toggle" type="button" aria-label="القائمة">☰</button>
-      <nav class="app-nav">
-        <a href="dashboard.html" data-nav="dashboard">📝 إدخال الدرجات</a>
-        <a href="attendance.html" data-nav="attendance">🗓️ الحضور والغياب</a>
-        <a href="admin.html" data-nav="admin" data-roles="admin,employee">⚙️ لوحة التحكم</a>
-        <a href="index.html" data-nav="certificates" data-roles="admin">🎓 الشهادات</a>
-      </nav>
-      <div class="user-chip">
-        <span class="user-avatar" id="user-avatar">؟</span>
-        <span class="user-meta"><span id="user-name"></span><span class="role-pill" id="role-badge"></span></span>
-        <button class="btn-logout" type="button" onclick="logout()">خروج</button>
-      </div>
-    </div>
-  </header>
+  <div id="app-shell"></div>
 
   <main class="container">
     <div class="page-head">
@@ -63,10 +45,6 @@
         <div class="form-group">
           <label for="f-term">الترم</label>
           <select id="f-term" class="form-control">
-            <option value="">الكل</option>
-            <option value="term1">الترم الأول</option>
-            <option value="term2">الترم الثاني</option>
-            <option value="final">النهائي</option>
           </select>
         </div>
       </div>
@@ -83,7 +61,8 @@
           <thead>
             <tr>
               <th>الطالب</th><th>المرحلة</th><th>الصف</th>
-              <th>الفصل</th><th>المادة</th><th class="num">الدرجة</th><th>طباعة</th>
+              <th>الفصل</th><th>المادة</th><th class="num">الاختبار</th>
+              <th class="num">الغياب</th><th class="num">المشاركة</th><th class="num">المجموع</th><th>طباعة</th>
             </tr>
           </thead>
           <tbody id="cert-tbody"></tbody>
@@ -94,7 +73,12 @@
 
   <div id="print-area"></div>
 
+  <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/pages/certificates.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* certificate.css — تصميم الشهادة والطباعة (منقول كما هو من style.css بدون تغيير) */
+/* certificate.css — تصميم الشهادة. قواعد الطباعة في print.css */
 /* Certificate */
 .certificate-card {
   background: #fff;
@@ -14,16 +14,6 @@
 .cert-header h4 { margin: 6px 0 0; color: var(--muted); font-weight: 500; }
 .cert-body p { font-size: 16px; line-height: 1.9; margin: 8px 0; }
 .cert-footer { display: flex; justify-content: space-between; margin-top: 40px; text-align: center; font-weight: 600; }
-
-#print-area { display: none; }
-@media print {
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area { display: block; position: absolute; top: 0; left: 0; right: 0; }
-  .certificate-card { box-shadow: none; margin: 0 auto; }
-}
-
-
 
 /* Certificate */
 .certificate-card {
@@ -46,26 +36,6 @@
 .cert-body p { font-size: 16px; line-height: 1.9; margin: 8px 0; }
 .cert-footer { display: flex; justify-content: space-between; margin-top: 40px; text-align: center; font-weight: 600; }
 
-#print-area { display: none; }
-
-@media print {
-  @page { margin: 12mm; }
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area {
-    display: block;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-  }
-  .certificate-card {
-    box-shadow: none;
-    margin: 0 auto 20px;
-    border-radius: 0;
-    max-width: 100%;
-  }
-}
-
-
 /* Logos row inside certificate */
 .cert-logos {
   display: flex;
@@ -80,25 +50,6 @@
   height: 100px;
   object-fit: contain;
 }
-
-@media print {
-  /* ... الكود الموجود ... */
-
-  .cert-logos {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-
-  .cert-logos img {
-    width: 120px;
-    height: 100px;
-    object-fit: contain;
-  }
-}
-
-
 
 /* ============================================
    Certificate Design (Saudi School Style)
@@ -298,41 +249,7 @@
   color: #1e5fa8;
 }
 
-/* ============ Print ============ */
-#print-area { display: none; }
-
-@media print {
-  @page {
-    size: A4;
-    margin: 8mm;
-  }
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area {
-    display: block;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-  }
-  .certificate-card {
-    box-shadow: none;
-    margin: 0 auto;
-    max-width: 100%;
-    page-break-after: always;
-  }
-  .certificate-card:last-child {
-    page-break-after: auto;
-  }
-}
-
-
-
-
-
-
-
 /*                */
-
-
 
 /* ============================================
    Certificate — Compact A4 Design
@@ -523,54 +440,7 @@
 }
 .cert-ref strong { color: #1e5fa8; }
 
-/* ============ Print ============ */
-#print-area { display: none; }
-
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 4mm;
-  }
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area {
-    display: block;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-  }
-  .certificate-card {
-    box-shadow: none;
-    margin: 0 auto;
-    width: 202mm;
-    min-height: 289mm;
-    padding: 4mm 6mm 6mm;
-  }
-  .cert-logos img {
-    width: 55px;
-    height: 55px;
-  }
-  .cert-title-block h2 { font-size: 18px; }
-  .cert-intro { font-size: 10.5px; line-height: 1.5; }
-  .cert-info-table,
-  .cert-grades-table { font-size: 10.5px; }
-  .cert-section p { font-size: 10.5px; }
-  .cert-alert { font-size: 10.5px; }
-}
-
-
-
-
 /*
-
-
-
-
-
 
 */
 
@@ -578,10 +448,6 @@
    Certificate — Full A4 with Flex Layout
    ============================================ */
 
-@page {
-  size: A4 portrait;
-  margin: 0;
-}
 
 .certificate-card {
   background: #fff;
@@ -789,37 +655,6 @@
 }
 .cert-ref strong { color: #1e5fa8; }
 
-/* ============ Print ============ */
-#print-area { display: none; }
-
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 0;
-  }
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area {
-    display: block;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-  }
-  .certificate-card {
-    box-shadow: none;
-    margin: 0;
-    page-break-inside: avoid;
-  }
-}
-
-
-
-
-
 /* ============================================
    Certificate — Compact A4 with Turquoise Top + Gold BG
    ============================================ */
@@ -828,7 +663,6 @@
    Certificate — Final Layout
    ============================================ */
 
-@page { size: A4 portrait; margin: 0; }
 
 .certificate-card {
   background: #fff;
@@ -1146,44 +980,6 @@
   object-fit: cover;
   object-position: bottom center;
 }
-
-/* ============ Print ============ */
-#print-area { display: none; }
-
-@media print {
-  @page { size: A4 portrait; margin: 0; }
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area {
-    display: block;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-  }
-  .certificate-card {
-    box-shadow: none;
-    margin: 0;
-    width: 210mm !important;
-    height: 292mm !important;
-    page-break-inside: avoid;
-    overflow: hidden;
-  }
-  .cert-title-bar .title-line-left,
-  .cert-title-bar .title-line-right,
-  .cert-grades-table thead th,
-  .cert-grades-table tbody td,
-  .cert-info-table th,
-  .cert-info-table td,
-  .cert-note {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-}
-
 
 .cert-header .bg-turq {
   position: absolute;

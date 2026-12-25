@@ -1,58 +1,41 @@
-/* print.css - تنسيق استخراج الطباعة و PDF */
+/* print.css — الطباعة لكل الصفحات. المحتوى يوضع في #print-area بواسطة safePrint() */
+
+#print-area { display: none; }
+
+/* القياس خارج الشاشة قبل الطباعة (لضبط الشهادة على صفحة واحدة) */
+#print-area.is-measuring {
+  display: block; position: fixed; top: 0; right: 0; z-index: -1;
+  opacity: 0; pointer-events: none;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
-  }
+  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
 
-  #certificate-print-area, #certificate-print-area * {
-    visibility: visible;
-  }
-
-  #certificate-print-area {
-    display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-  }
+  /* display:none وليس visibility:hidden — الإخفاء البصري كان يحجز مساحة فتخرج صفحة زائدة */
+  body > *:not(#print-area) { display: none !important; }
+  #print-area { display: block; }
+  #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   .certificate-card {
-    width: 100%;
-    height: 90vh;
-    border: 12px double #1b5e20;
-    padding: 40px;
-    box-sizing: border-box;
-    text-align: center;
-    direction: rtl;
-    font-family: 'Cairo', sans-serif;
-    page-break-after: always;
-    background: #fff;
-  }
-
-  .cert-header h2 {
-    color: #1b5e20;
-    font-size: 28px;
-    margin-bottom: 5px;
-  }
-
-  .cert-header h4 {
-    color: #d4af37;
-    font-size: 20px;
-    margin-top: 0;
-  }
-
-  .cert-body {
-    margin-top: 50px;
-    font-size: 22px;
-    line-height: 2.2;
-  }
-
-  .cert-footer {
-    margin-top: 80px;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 50px;
-    font-weight: bold;
-    font-size: 18px;
+    margin: 0; box-shadow: none;
+    width: 210mm; height: 296mm; min-height: 0;
+    break-inside: avoid;
   }
 }
+
+/* ================= تقرير الحضور ================= */
+.report-sheet { direction: rtl; font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif; color: #17212b; }
+.report-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #1ea8a4; padding-bottom: 6px; }
+.report-head img { height: 54px; max-width: 120px; object-fit: contain; }
+.report-head div { text-align: center; }
+.report-head h1 { font-size: 17px; margin: 0; color: #0f5e5c; }
+.report-head h2 { font-size: 14px; margin: 2px 0 0; }
+.report-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 11.5px; padding: 8px 0; }
+.report-foot { display: flex; justify-content: space-between; font-size: 11px; margin-top: 10px; break-inside: avoid; }
+.report-sheet .data-table { border-collapse: collapse; }
+.report-sheet .data-table th, .report-sheet .data-table td { padding: 2px 6px; font-size: 11px; line-height: 1.4; border: 1px solid #cfd9db; }
+.report-sheet .data-table thead { display: table-header-group; }
+.report-sheet .data-table thead th { position: static; }
+.report-sheet .data-table tr { break-inside: avoid; }
+.report-sheet .badge { font-size: 10.5px; padding: 0 7px; line-height: 1.4; }
+.report-sheet.is-dense .data-table th, .report-sheet.is-dense .data-table td { padding: 3px 2px; font-size: 8.5px; }

@@ -9,32 +9,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/css/intlTelInput.min.css">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/js/intlTelInputWithUtils.min.js"></script>
 </head>
 <body data-page="admin">
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a class="brand" href="dashboard.html">
-        <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
-        <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
-      </a>
-      <button class="nav-toggle" type="button" aria-label="القائمة">☰</button>
-      <nav class="app-nav">
-        <a href="dashboard.html" data-nav="dashboard">📝 إدخال الدرجات</a>
-        <a href="attendance.html" data-nav="attendance">🗓️ الحضور والغياب</a>
-        <a href="admin.html" data-nav="admin" data-roles="admin,employee">⚙️ لوحة التحكم</a>
-        <a href="index.html" data-nav="certificates" data-roles="admin">🎓 الشهادات</a>
-      </nav>
-      <div class="user-chip">
-        <span class="user-avatar" id="user-avatar">؟</span>
-        <span class="user-meta"><span id="user-name"></span><span class="role-pill" id="role-badge"></span></span>
-        <button class="btn-logout" type="button" onclick="logout()">خروج</button>
-      </div>
-    </div>
-  </header>
+  <div id="app-shell"></div>
   <!-- Ali Zakaryaa AlGuhny ... -->
   <main class="container">
     <div class="page-head">
@@ -59,6 +42,8 @@
       <button class="tab-btn" data-tab="students">👨‍🎓 الطلاب</button>
       <button class="tab-btn" data-tab="grades">📊 عرض الدرجات</button>
       <button class="tab-btn" data-tab="terms">🗓️ الترمات والحصص</button>
+      <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
+      <button class="tab-btn" data-tab="logs">🐞 سجل الأخطاء</button>
     </div>
 
     <!-- ============ Classes Tab ============ -->
@@ -177,6 +162,10 @@
             <label for="subject-absence-max">الدرجة القصوى للغياب</label>
             <input type="number" id="subject-absence-max" class="form-control" value="5" min="0">
           </div>
+          <div class="form-group">
+            <label for="subject-participation-max">الدرجة القصوى للمشاركة</label>
+            <input type="number" id="subject-participation-max" class="form-control" value="5" min="0">
+          </div>
           <div class="form-actions">
             <button class="btn" type="submit">➕ إضافة المادة</button>
           </div>
@@ -267,7 +256,8 @@
     <!-- ============ Assign Tab ============ -->
     <div class="tab-panel" data-panel="assign">
       <section class="card">
-        <h3>إسناد مادة لمدرس</h3>
+        <h3>إسناد مادة وفصول لمدرس</h3>
+        <p class="muted" style="margin-top:-6px;">المدرس يرى ويرصد الحضور والدرجات والتقييم لهذه الفصول فقط.</p>
         <form id="assign-form" class="grid-3">
           <div class="form-group">
             <label for="assign-teacher">المدرس</label>
@@ -277,8 +267,12 @@
             <label for="assign-subject">المادة</label>
             <select id="assign-subject" class="form-control" required></select>
           </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>الفصول التي يدرّسها في هذه المادة</label>
+            <div id="assign-classes"></div>
+          </div>
           <div class="form-actions">
-            <button class="btn" type="submit">🔗 إسناد</button>
+            <button class="btn" type="submit">🔗 حفظ الإسناد</button>
           </div>
         </form>
       </section>
@@ -307,6 +301,14 @@
             <label for="student-nid">رقم الهوية (اختياري)</label>
             <input type="text" id="student-nid" class="form-control">
           </div>
+          <div class="form-group">
+            <label for="student-phone">جوال الطالب (اختياري)</label>
+            <input type="tel" id="student-phone" class="form-control" dir="ltr">
+          </div>
+          <div class="form-group">
+            <label for="guardian-phone">جوال ولي الأمر (اختياري)</label>
+            <input type="tel" id="guardian-phone" class="form-control" dir="ltr">
+          </div>
           <div class="form-actions">
             <button class="btn" type="submit">➕ إضافة الطالب</button>
           </div>
@@ -324,7 +326,7 @@
                 <button type="button" id="students-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
               </div>
             </div>
-            <p class="muted" style="margin-top:0;">الأعمدة: <code>class_id</code> , <code>full_name</code> , <code>national_id</code></p>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>class_id</code> , <code>full_name</code> , <code>national_id</code> , <code>phone_country</code> , <code>student_phone</code> , <code>guardian_phone</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="students-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
               <button type="button" id="students-import-btn" class="btn">📤 رفع ومعاينة</button>
@@ -336,7 +338,7 @@
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">قائمة الطلاب</h3>
-          <input type="search" id="students-search" class="form-control" placeholder="🔍 بحث بالاسم أو الفصل..." style="max-width:280px;">
+          <input type="search" id="students-search" class="form-control" placeholder="🔍 بحث بالاسم أو الفصل أو الجوال..." style="max-width:280px;">
         </div>
         <div class="table-scroll">
           <div id="students-list"></div>
@@ -368,7 +370,7 @@
             <thead>
               <tr>
                 <th>الطالب</th><th>الفصل</th><th>المادة</th>
-                <th>الترم</th><th class="num">الدرجة</th><th class="num">درجة الغياب</th><th>المدرس</th>
+                <th>الترم</th><th class="num">الدرجة</th><th class="num">الغياب</th><th class="num">المشاركة</th><th class="num">المجموع</th><th>المدرس</th>
               </tr>
             </thead>
             <tbody id="gv-tbody"></tbody>
@@ -382,7 +384,7 @@
       <section class="card">
         <h3>الترمات الدراسية</h3>
         <p class="muted" style="margin-top:-6px;">
-          حدّد تاريخ بداية ونهاية كل ترم وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (الأحد ← الخميس) تلقائياً في صفحة الحضور.
+          حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (الأحد ← الخميس) تلقائياً في صفحة الحضور.
         </p>
         <form id="term-form" class="grid-4">
           <div class="form-group">
@@ -402,6 +404,10 @@
             <input type="date" id="term-start" class="form-control" required>
           </div>
           <div class="form-group">
+            <label for="term-weeks">عدد الأسابيع</label>
+            <input type="number" id="term-weeks" class="form-control" min="1" max="60" placeholder="مثال: 13">
+          </div>
+          <div class="form-group">
             <label for="term-end">تاريخ النهاية</label>
             <input type="date" id="term-end" class="form-control" required>
           </div>
@@ -419,6 +425,65 @@
         <div class="table-scroll">
           <div id="terms-list"></div>
         </div>
+      </section>
+    </div>
+    <!-- ============ Settings Tab ============ -->
+    <div class="tab-panel" data-panel="settings">
+      <section class="card">
+        <h3>معادلات احتساب الغياب والمشاركة</h3>
+        <p class="hint" id="settings-readonly" hidden>🔒 التعديل متاح لمدير النظام فقط.</p>
+        <form id="settings-form">
+          <div class="grid-3">
+            <div class="form-group"><label for="set-absences_per_point">كم مرة غياب تخصم درجة واحدة؟</label>
+              <input type="number" id="set-absences_per_point" class="form-control" min="1" max="100" required></div>
+            <div class="form-group"><label for="set-activities_per_point">كم مشاركة/واجب تساوي درجة واحدة؟</label>
+              <input type="number" id="set-activities_per_point" class="form-control" min="1" max="100" required></div>
+            <div class="form-group"><label for="set-score_step">دقة الدرجة</label>
+              <select id="set-score_step" class="form-control">
+                <option value="1">درجات كاملة</option><option value="0.5">نصف درجة</option><option value="0.25">ربع درجة</option>
+              </select></div>
+            <div class="form-group"><label for="set-late_absence_weight">التأخير يُحسب</label>
+              <select id="set-late_absence_weight" class="form-control">
+                <option value="0">لا يُحسب غياباً</option><option value="0.25">ربع غياب</option><option value="0.5">نصف غياب</option><option value="1">غياب كامل</option>
+              </select></div>
+            <div class="form-group"><label for="set-excused_absence_weight">الغياب بعذر يُحسب</label>
+              <select id="set-excused_absence_weight" class="form-control">
+                <option value="0">لا يُحسب غياباً</option><option value="0.5">نصف غياب</option><option value="1">غياب كامل</option>
+              </select></div>
+            <div class="form-group"><label for="set-default_phone_country">الدولة الافتراضية للجوالات</label>
+              <select id="set-default_phone_country" class="form-control"></select></div>
+          </div>
+          <p class="muted">الدرجة القصوى للغياب والمشاركة تُحدد لكل مادة من تبويب "المواد".</p>
+          <div id="settings-preview" class="table-scroll" style="margin-bottom:14px;"></div>
+          <button class="btn" type="submit">💾 حفظ وتطبيق على كل الدرجات</button>
+        </form>
+      </section>
+      <section class="card" id="face-sync-card">
+        <h3>الربط مع نظام بصمة الوجه</h3>
+        <p class="muted" style="margin-top:-6px;">برنامج صغير على جهاز نظام البصمة يرسل الحضور تلقائياً كل صباح، فتظهر الحالة جاهزة للمعلم عند رصد الحصة. طريقة التركيب في <code>integrations/face-sync/README.md</code></p>
+        <div id="face-sync-status" class="chips" style="margin-bottom:12px;"></div>
+        <button type="button" class="btn btn-secondary" id="face-key-btn">🔑 إنشاء مفتاح الربط</button>
+      </section>
+    </div>
+
+    <!-- ============ Error Logs Tab ============ -->
+    <div class="tab-panel" data-panel="logs">
+      <section class="card">
+        <div class="card-head">
+          <h3 class="card-title">سجل الأخطاء</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="log-severity" class="form-control" style="width:auto;" aria-label="النوع">
+              <option value="">كل الأنواع</option><option value="error">أعطال</option><option value="warning">تنبيهات</option>
+            </select>
+            <select id="log-status" class="form-control" style="width:auto;" aria-label="الحالة">
+              <option value="open">غير محلولة</option><option value="resolved">محلولة</option><option value="">الكل</option>
+            </select>
+            <button type="button" class="btn" id="log-refresh">🔄 تحديث</button>
+            <button type="button" class="btn btn-secondary" id="log-download">⬇️ ملف log</button>
+            <button type="button" class="btn btn-danger" id="log-clear">🧹 تنظيف</button>
+          </div>
+        </div>
+        <div class="table-scroll"><div id="log-list"></div></div>
       </section>
     </div>
   </main>
@@ -452,7 +517,18 @@
     </div>
   </div>
 
+  <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/excel.js"></script>
+  <script src="js/core/phone.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/components/student-card.js"></script>
+  <script src="js/pages/admin.js"></script>
+  <script src="js/pages/admin-import.js"></script>
+  <script src="js/pages/admin-settings.js"></script>
+  <script src="js/pages/admin-logs.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

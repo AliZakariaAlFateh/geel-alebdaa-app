@@ -1,0 +1,12 @@
+{
+  "supabase_url": "https://jwuovphlsdevbsamwcjv.supabase.co",
+  "supabase_anon_key": "نفس قيمة SUPABASE_ANON_KEY الموجودة في supabase-config.js",
+  "sync_key": "المفتاح من: لوحة التحكم ← الإعدادات ← إنشاء مفتاح الربط",
+
+  "driver": "odbc",
+  "connection": "DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=FaceAttendance;Trusted_Connection=yes",
+  "query": "SELECT p.NationalId AS national_id, a.Status AS status, a.CheckInTime AS check_in FROM Attendance a JOIN Persons p ON p.Id = a.PersonId WHERE CAST(a.AttendanceDate AS date) = ?",
+
+  "status_map": { "Present": "present", "Absent": "absent", "Late": "late", "Excused": "excused" },
+  "late_after": "07:15"
+}

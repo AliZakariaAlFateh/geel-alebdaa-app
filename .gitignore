@@ -1,0 +1,3 @@
+integrations/face-sync/config.json
+integrations/face-sync/sync.log*
+__pycache__/

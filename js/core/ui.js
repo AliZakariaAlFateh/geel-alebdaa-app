@@ -1,0 +1,187 @@
+// ui.js — أدوات الواجهة المشتركة: القوائم، التنبيهات، الحوارات، الطباعة
+// ============================ Utils ============================
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+
+function termLabel(term) {
+  const map = {
+    'term1': 'الترم الأول',
+    'term2': 'الترم الثاني',
+    'term3': 'الترم الثالث',
+    'final': 'النهائي',
+    'term-1': 'الترم الأول',
+    'term-2': 'الترم الثاني',
+    'final-term': 'النهائي'
+  };
+  return map[term] || term || '';
+}
+
+// ألوان الهوية (التركواز)
+const BRAND = '#1ea8a4';
+const BRAND_DARK = '#0f5e5c';
+const ROLE_LABELS = { admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
+
+function emptyState(icon, text) {
+  return `<div class="empty-state"><span class="icon">${icon}</span>${esc(text)}</div>`;
+}
+
+// ============================ SweetAlert2 ============================
+const Swal2 = window.Swal;
+
+const Toast = Swal2.mixin({
+  toast: true,
+  position: 'top-start',
+  showConfirmButton: false,
+  timer: 3200,
+  timerProgressBar: true,
+  customClass: { popup: 'swal-rtl' },
+  didOpen: (t) => {
+    t.addEventListener('mouseenter', Swal2.stopTimer);
+    t.addEventListener('mouseleave', Swal2.resumeTimer);
+  }
+});
+
+function toast(msg, type = 'info', ms = 3200) {
+  const icon = ['success','error','warning','info','question'].includes(type) ? type : 'info';
+  Toast.fire({ icon, title: msg, timer: ms });
+}
+
+async function confirmDialog(title, text = 'لا يمكن التراجع عن هذا الإجراء!', confirmText = 'نعم، احذف') {
+  const r = await Swal2.fire({
+    title, text, icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: 'إلغاء',
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    reverseButtons: true,
+    focusCancel: true,
+    customClass: { popup: 'swal-rtl' }
+  });
+  return r.isConfirmed;
+}
+
+function loadingDialog(title = 'جاري المعالجة...', text = '') {
+  if (Swal2.isVisible()) Swal2.close();
+  Swal2.fire({
+    title, html: text,
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    didOpen: () => Swal2.showLoading()
+  });
+}
+
+function closeDialog() {
+  return new Promise(resolve => {
+    if (!Swal2.isVisible()) { resolve(); return; }
+    Swal2.close();
+    setTimeout(resolve, 80);
+  });
+}
+
+async function showImportResult(inserted, skipped, errors, entityName) {
+  let html = `<div style="text-align:right; font-size:15px; line-height:1.9;">
+    <p>✅ تم إضافة <b style="color:#16a34a;">${inserted}</b> ${entityName} جديد</p>`;
+  if (skipped) html += `<p>⚠️ تم تخطي <b style="color:#f59e0b;">${skipped}</b> صف</p>`;
+  if (errors && errors.length) {
+    html += `<hr style="margin:12px 0;">
+      <p><b>تفاصيل التحذيرات:</b></p>
+      <div style="max-height:220px; overflow:auto; text-align:right; font-size:13px;
+                  background:#fef3c7; padding:10px; border-radius:8px;">
+        ${errors.slice(0, 40).map(e => '• ' + esc(e)).join('<br>')}
+        ${errors.length > 40 ? `<br><i>...و ${errors.length - 40} تحذير آخر</i>` : ''}
+      </div>`;
+  }
+  html += '</div>';
+
+  return Swal2.fire({
+    title: inserted ? '🎉 نتيجة الاستيراد' : 'لم يتم استيراد أي صف',
+    html,
+    icon: errors?.length ? 'warning' : (inserted ? 'success' : 'info'),
+    confirmButtonText: 'تم',
+    confirmButtonColor: BRAND,
+    customClass: { popup: 'swal-rtl' }
+  });
+}
+
+// ============================ الأخطاء ============================
+/** رسالة مفهومة للمستخدم بدل رسالة قاعدة البيانات الخام */
+function errorText(err) {
+  if (['PGRST202', 'PGRST205', '42P01', '42703', '42883'].includes(err?.code)) {
+    return 'قاعدة البيانات تحتاج ترقية — شغّل ملف Fifth_Upgrade_Supabase_SQL.txt في Supabase.';
+  }
+  if (/Failed to fetch|NetworkError|Load failed/i.test(err?.message || '')) {
+    return 'تعذّر الاتصال بالخادم — تأكد من الإنترنت ثم أعد المحاولة.';
+  }
+  return err?.message || 'حدث خطأ غير متوقع';
+}
+
+/** يسجّل الخطأ في سجل الأخطاء ويعرضه للمستخدم */
+function showError(title, err) {
+  Logger.capture(err);
+  return Swal2.fire({ icon: 'error', title, text: errorText(err), confirmButtonText: 'حسناً', customClass: { popup: 'swal-rtl' } });
+}
+
+function errorHint(err) {
+  Logger.capture(err);
+  return `<div class="hint">⚠️ ${esc(errorText(err))}</div>`;
+}
+
+// ============================ الطباعة ============================
+/**
+ * يطبع محتوى HTML في صفحات A4 (ومنها "حفظ كـ PDF").
+ * opts: { title: اسم ملف الـ PDF, landscape, allowed: صلاحية الطباعة (الافتراضي: المدير فقط) }
+ */
+async function safePrint(htmlContent, { title, landscape = false, allowed = window._isAdmin } = {}) {
+  if (!allowed) return toast('غير مصرح بالطباعة', 'error');
+  await closeDialog();
+  const area = $('print-area');
+  area.innerHTML = `<style>@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '8mm' : '0'}; }</style>${htmlContent}`;
+
+  // نجهّز المحتوى خارج الشاشة: تحميل الصور ثم ضبط الشهادة على صفحة واحدة
+  area.classList.add('is-measuring');
+  await Promise.all([...area.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  area.querySelectorAll('.cert-body').forEach(fitToBox);
+  area.classList.remove('is-measuring');
+
+  const oldTitle = document.title;
+  if (title) document.title = title.replace(/[\\/:*?"<>|]/g, '-');
+  window.addEventListener('afterprint', () => { area.innerHTML = ''; document.title = oldTitle; }, { once: true });
+  window.print();
+}
+
+/** يصغّر المحتوى تدريجياً حتى يدخل بالكامل في المساحة المتاحة */
+function fitToBox(box) {
+  for (let zoom = 1; zoom >= 0.45 && box.scrollHeight > box.clientHeight + 1; zoom -= 0.05) {
+    [...box.children].forEach(el => { el.style.zoom = zoom; });
+  }
+}
+
+// ============================ fillSelect ============================
+function fillSelect(sel, items, { valueKey='id', labelKey='name', placeholder='اختر...', keep=false } = {}) {
+  if (!sel) return;
+  const cur = keep ? sel.value : null;
+  sel.innerHTML = `<option value="">${esc(placeholder)}</option>`;
+  items.forEach(it => {
+    const o = document.createElement('option');
+    o.value = it[valueKey];
+    o.textContent = it[labelKey];
+    sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+/** قائمة الترمات من قاعدة البيانات + "النهائي" */
+function fillTermSelect(sel, terms, allLabel = null) {
+  sel.innerHTML = (allLabel ? `<option value="">${esc(allLabel)}</option>` : '')
+    + terms.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join('')
+    + '<option value="final">النهائي</option>';
+}

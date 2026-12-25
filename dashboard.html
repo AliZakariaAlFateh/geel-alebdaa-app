@@ -11,36 +11,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="certificate.css">
+  <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body data-page="dashboard">
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a class="brand" href="dashboard.html">
-        <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
-        <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
-      </a>
-      <button class="nav-toggle" type="button" aria-label="القائمة">☰</button>
-      <nav class="app-nav">
-        <a href="dashboard.html" data-nav="dashboard">📝 إدخال الدرجات</a>
-        <a href="attendance.html" data-nav="attendance">🗓️ الحضور والغياب</a>
-        <a href="admin.html" data-nav="admin" data-roles="admin,employee">⚙️ لوحة التحكم</a>
-        <a href="index.html" data-nav="certificates" data-roles="admin">🎓 الشهادات</a>
-      </nav>
-      <div class="user-chip">
-        <span class="user-avatar" id="user-avatar">؟</span>
-        <span class="user-meta"><span id="user-name"></span><span class="role-pill" id="role-badge"></span></span>
-        <button class="btn-logout" type="button" onclick="logout()">خروج</button>
-      </div>
-    </div>
-  </header>
+  <div id="app-shell"></div>
 
   <main class="container">
     <div class="page-head">
       <div>
         <h1>إدخال الدرجات</h1>
-        <p>اختر الفصل والمادة والترم، ثم أدخل درجات الطلاب واحفظ.</p>
+        <p>درجة الاختبار يدوية، والغياب والمشاركة يُحسبان تلقائياً من سجل الحصص ويمكن تعديلهما.</p>
       </div>
     </div>
 
@@ -54,9 +36,6 @@
         <div class="form-group">
           <label for="term">الترم</label>
           <select id="term" class="form-control">
-            <option value="term1">الترم الأول</option>
-            <option value="term2">الترم الثاني</option>
-            <option value="final">النهائي</option>
           </select>
         </div>
       </div>
@@ -67,6 +46,7 @@
         <h3 class="card-title">قائمة الطلاب</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="print-btn" class="btn btn-secondary">🖨️ طباعة كل شهادات الفصل</button>
+          <button id="auto-fill-btn" class="btn btn-secondary">🧮 احتساب الغياب والمشاركة تلقائياً</button>
           <button id="save-all-btn" class="btn">💾 حفظ الكل</button>
         </div>
       </div>
@@ -80,13 +60,17 @@
           <label for="bulk-absence">الغياب الموحد</label>
           <input type="number" id="bulk-absence" class="form-control" min="0" max="100" step="0.5" placeholder="مثال: 5">
         </div>
+        <div class="bulk-field">
+          <label for="bulk-participation">المشاركة الموحدة</label>
+          <input type="number" id="bulk-participation" class="form-control" min="0" step="0.5" placeholder="مثال: 5">
+        </div>
         <button type="button" id="bulk-fill-btn" class="btn btn-gold">⚡ ملء الحقول</button>
         <span class="muted">اكتب القيمة واضغط "ملء الحقول" لتعميمها، أو عدّل كل طالب على حدة.</span>
       </div>
 
       <div class="table-scroll" style="margin-top:14px;">
         <div id="students-area">
-          <div class="empty-state"><span class="icon">📋</span>اختر الفصل لعرض الطلاب</div>
+          <div class="empty-state"><span class="icon">📋</span>اختر الفصل والمادة لعرض الطلاب</div>
         </div>
       </div>
     </section>
@@ -94,7 +78,15 @@
 
   <div id="print-area"></div>
 
+  <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/components/class-picker.js"></script>
+  <script src="js/components/student-card.js"></script>
+  <script src="js/pages/certificates.js"></script>
+  <script src="js/pages/gradebook.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
