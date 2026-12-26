@@ -28,8 +28,13 @@ const BRAND = '#1ea8a4';
 const BRAND_DARK = '#0f5e5c';
 const ROLE_LABELS = { admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
 
-function emptyState(icon, text) {
-  return `<div class="empty-state"><span class="icon">${icon}</span>${esc(text)}</div>`;
+/** أيقونة Font Awesome بالاسم: icon('print') */
+function icon(name, cls = '') {
+  return `<i class="fa-solid fa-${name}${name === 'spinner' ? ' fa-spin' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true"></i>`;
+}
+
+function emptyState(iconName, text) {
+  return `<div class="empty-state"><span class="icon">${icon(iconName)}</span>${esc(text)}</div>`;
 }
 
 // ============================ SweetAlert2 ============================
@@ -49,8 +54,8 @@ const Toast = Swal2.mixin({
 });
 
 function toast(msg, type = 'info', ms = 3200) {
-  const icon = ['success','error','warning','info','question'].includes(type) ? type : 'info';
-  Toast.fire({ icon, title: msg, timer: ms });
+  const kind = ['success','error','warning','info','question'].includes(type) ? type : 'info';
+  Toast.fire({ icon: kind, title: msg, timer: ms });
 }
 
 async function confirmDialog(title, text = 'لا يمكن التراجع عن هذا الإجراء!', confirmText = 'نعم، احذف') {
@@ -89,8 +94,8 @@ function closeDialog() {
 
 async function showImportResult(inserted, skipped, errors, entityName) {
   let html = `<div style="text-align:right; font-size:15px; line-height:1.9;">
-    <p>✅ تم إضافة <b style="color:#16a34a;">${inserted}</b> ${entityName} جديد</p>`;
-  if (skipped) html += `<p>⚠️ تم تخطي <b style="color:#f59e0b;">${skipped}</b> صف</p>`;
+    <p>${icon('circle-check', 'txt-success')} تم إضافة <b style="color:#16a34a;">${inserted}</b> ${entityName} جديد</p>`;
+  if (skipped) html += `<p>${icon('triangle-exclamation', 'txt-warning')} تم تخطي <b style="color:#f59e0b;">${skipped}</b> صف</p>`;
   if (errors && errors.length) {
     html += `<hr style="margin:12px 0;">
       <p><b>تفاصيل التحذيرات:</b></p>
@@ -103,7 +108,7 @@ async function showImportResult(inserted, skipped, errors, entityName) {
   html += '</div>';
 
   return Swal2.fire({
-    title: inserted ? '🎉 نتيجة الاستيراد' : 'لم يتم استيراد أي صف',
+    title: inserted ? 'نتيجة الاستيراد' : 'لم يتم استيراد أي صف',
     html,
     icon: errors?.length ? 'warning' : (inserted ? 'success' : 'info'),
     confirmButtonText: 'تم',
@@ -116,7 +121,7 @@ async function showImportResult(inserted, skipped, errors, entityName) {
 /** رسالة مفهومة للمستخدم بدل رسالة قاعدة البيانات الخام */
 function errorText(err) {
   if (['PGRST202', 'PGRST205', '42P01', '42703', '42883'].includes(err?.code)) {
-    return 'قاعدة البيانات تحتاج ترقية — شغّل ملف Fifth_Upgrade_Supabase_SQL.txt في Supabase.';
+    return 'قاعدة البيانات تحتاج ترقية — شغّل آخر ملف في database/migrations على قاعدة البيانات.';
   }
   if (/Failed to fetch|NetworkError|Load failed/i.test(err?.message || '')) {
     return 'تعذّر الاتصال بالخادم — تأكد من الإنترنت ثم أعد المحاولة.';
@@ -132,7 +137,7 @@ function showError(title, err) {
 
 function errorHint(err) {
   Logger.capture(err);
-  return `<div class="hint">⚠️ ${esc(errorText(err))}</div>`;
+  return `<div class="hint">${icon('triangle-exclamation')} ${esc(errorText(err))}</div>`;
 }
 
 // ============================ الطباعة ============================
@@ -169,7 +174,9 @@ function fitToBox(box) {
 function fillSelect(sel, items, { valueKey='id', labelKey='name', placeholder='اختر...', keep=false } = {}) {
   if (!sel) return;
   const cur = keep ? sel.value : null;
-  sel.innerHTML = `<option value="">${esc(placeholder)}</option>`;
+  // "اختر..." دعوة للاختيار: العنوان العائم يحل محلها. أما "الكل" فهي قيمة تظهر
+  const prompt = placeholder.startsWith('اختر') ? ' data-prompt' : '';
+  sel.innerHTML = `<option value=""${prompt}>${esc(placeholder)}</option>`;
   items.forEach(it => {
     const o = document.createElement('option');
     o.value = it[valueKey];

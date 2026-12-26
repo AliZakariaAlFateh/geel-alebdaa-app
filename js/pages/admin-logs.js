@@ -21,14 +21,14 @@ class ErrorLogPanel {
 
   async load() {
     const root = $('log-list');
-    root.innerHTML = emptyState('⏳', 'جاري التحميل...');
+    root.innerHTML = emptyState('spinner', 'جاري التحميل...');
     let q = _supabase.from('error_logs').select('*').order('occurred_at', { ascending: false }).limit(ErrorLogPanel.LIMIT);
     if ($('log-severity').value) q = q.eq('severity', $('log-severity').value);
     if ($('log-status').value) q = q.eq('resolved', $('log-status').value === 'resolved');
     const { data, error } = await q;
     if (error) { root.innerHTML = errorHint(error); return; }
     this.rows = data;
-    if (!data.length) { root.innerHTML = emptyState('✅', 'لا توجد أخطاء مسجلة'); return; }
+    if (!data.length) { root.innerHTML = emptyState('circle-check', 'لا توجد أخطاء مسجلة'); return; }
     root.innerHTML = `
       <table class="data-table">
         <thead><tr><th>الوقت</th><th>النوع</th><th>الرسالة</th><th>الملف / الكلاس والدالة</th><th>المستخدم</th><th></th></tr></thead>
@@ -49,7 +49,7 @@ class ErrorLogPanel {
     const line = (k, v) => v ? `<tr><th>${k}</th><td><bdi>${esc(v)}</bdi></td></tr>` : '';
     const res = await Swal2.fire({
       title: 'تفاصيل الخطأ', width: 820, showCancelButton: true, cancelButtonText: 'إغلاق', reverseButtons: true,
-      confirmButtonText: r.resolved ? '↩️ إعادة فتح' : '✅ تم الحل', confirmButtonColor: BRAND,
+      confirmButtonText: r.resolved ? 'إعادة فتح' : 'تم الحل', confirmButtonColor: BRAND,
       customClass: { popup: 'swal-rtl' },
       html: `<table class="data-table log-details"><tbody>
           ${line('الرسالة', r.message)}${line('نوع الـ Exception', r.exception_type)}${line('الملف', ErrorLogPanel.place(r))}
@@ -85,7 +85,7 @@ class ErrorLogPanel {
     const limit = addDays(new Date(), -90).toISOString();
     const { error } = await _supabase.from('error_logs').delete().or(`resolved.eq.true,occurred_at.lt.${limit}`);
     if (error) return showError('فشل التنظيف', error);
-    toast('تم تنظيف السجل ✅', 'success');
+    toast('تم تنظيف السجل', 'success');
     this.load();
   }
 }

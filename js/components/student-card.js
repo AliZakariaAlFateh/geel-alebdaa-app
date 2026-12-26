@@ -23,7 +23,7 @@ const StudentCard = {
         const show = async (i) => {
           popup.querySelectorAll('[data-range]').forEach((b, bi) => b.classList.toggle('active', bi === i));
           const body = popup.querySelector('#student-card-body');
-          body.innerHTML = emptyState('⏳', 'جاري التحميل...');
+          body.innerHTML = emptyState('spinner', 'جاري التحميل...');
           try {
             const s = await callRpc('get_student_summary', {
               p_student_id: studentId, p_subject_id: subjectId || null, p_from: ranges[i].from, p_to: ranges[i].to
@@ -47,7 +47,7 @@ const StudentCard = {
 
     const notes = s.notes.map(n => `<li><div>${esc(n.note)}</div>
       <small>${DAY_NAMES[parseISO(n.date).getDay()]} ${date(n.date)} • ${esc(n.subject || 'بدون مادة')}${n.teacher ? ' • ' + esc(n.teacher) : ''}</small></li>`);
-    const evals = s.evaluations.map(e => `<li><div>${e.overall ? `<span class="stars-text">${'★'.repeat(Math.round(e.overall))}${'☆'.repeat(5 - Math.round(e.overall))}</span> ${Number(e.overall)}` : ''} ${esc(e.comment || '')}</div>
+    const evals = s.evaluations.map(e => `<li><div>${e.overall ? `<span class="stars-text">${[1, 2, 3, 4, 5].map(n => icon('star', n > Math.round(e.overall) ? 'is-off' : '')).join('')}</span> ${Number(e.overall)}` : ''} ${esc(e.comment || '')}</div>
       <small>أسبوع ${date(e.week_start)} • ${esc(e.subject)}</small></li>`);
 
     return `
@@ -62,10 +62,10 @@ const StudentCard = {
         ${tile(s.homework1, 'واجب 1')}
         ${tile(s.homework2, 'واجب 2')}
       </div>
-      ${section('📝 آخر الملاحظات', notes, 'لا توجد ملاحظات مسجلة.')}
-      ${section('⭐ التقييمات الأسبوعية', evals, 'لا توجد تقييمات بعد.')}
-      ${s.transfers.length ? section('🔁 حركة النقل', s.transfers.map(t =>
-        `<li><div>${esc(t.from || '—')} ← ${esc(t.to || '—')}</div><small>${date(t.date)}</small></li>`), '') : ''}`;
+      ${section(icon('note-sticky') + ' آخر الملاحظات', notes, 'لا توجد ملاحظات مسجلة.')}
+      ${section(icon('star') + ' التقييمات الأسبوعية', evals, 'لا توجد تقييمات بعد.')}
+      ${s.transfers.length ? section(icon('right-left') + ' حركة النقل', s.transfers.map(t =>
+        `<li><div>${esc(t.from || '—')} ${icon('arrow-left', 'muted')} ${esc(t.to || '—')}</div><small>${date(t.date)}</small></li>`), '') : ''}`;
   },
 
   /** اسم الطالب كزر يفتح ملفه */

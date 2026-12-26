@@ -1,4 +1,7 @@
-# الربط مع نظام بصمة الوجه
+# الربط مع نظام بصمة الوجه (SmartAttendanceDB)
+
+> **الحالة: جاهز وغير مفعّل.** المنصة تعمل بدونه بالكامل. لا يُرسل البرنامج أي شيء حتى يوجد `config.json`
+> وفيه `"enabled": true`. الاستعلام في `config.example.json` مثال مؤقت حتى نعرف جداول SmartAttendanceDB الحقيقية.
 
 ## لماذا بهذه الطريقة؟
 
@@ -20,7 +23,8 @@
    - `connection` و `driver`: ‏`odbc` لـ SQL Server / MySQL / PostgreSQL، أو `sqlite` مع مسار الملف.
    - `query`: استعلام يرجع `national_id` و `status` و `check_in`، وعلامة `?` مكان التاريخ.
      لو النظام لا يسجل حالة، احذف `status` من الاستعلام وتُستنتج من وقت الدخول و `late_after`.
-3. جرّب بدون إرسال: `python sync_attendance.py --dry-run` ثم أرسل: `python sync_attendance.py`
+   - لمعرفة أسماء الجداول والأعمدة: `python sync_attendance.py --inspect` (أسماء فقط، بدون بيانات أو صور الطلاب).
+3. جرّب بدون إرسال: `python sync_attendance.py --dry-run`، ثم اجعل `"enabled": true` وأرسل: `python sync_attendance.py`
 4. اجعلها تلقائية (PowerShell كمسؤول، من داخل هذا المجلد):
 
 ```powershell

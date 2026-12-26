@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/css/intlTelInput.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -28,22 +30,22 @@
     </div>
 
     <div class="stats" id="admin-stats">
-      <div class="stat"><div class="stat-icon">🏫</div><div><div class="stat-value" id="st-classes">—</div><div class="stat-label">فصل دراسي</div></div></div>
-      <div class="stat is-info"><div class="stat-icon">👨‍🎓</div><div><div class="stat-value" id="st-students">—</div><div class="stat-label">طالب</div></div></div>
-      <div class="stat is-warning"><div class="stat-icon">👨‍🏫</div><div><div class="stat-value" id="st-teachers">—</div><div class="stat-label">مدرس / موظف</div></div></div>
-      <div class="stat is-success"><div class="stat-icon">📚</div><div><div class="stat-value" id="st-subjects">—</div><div class="stat-label">مادة</div></div></div>
+      <div class="stat"><div class="stat-icon"><i class="fa-solid fa-school" aria-hidden="true"></i></div><div><div class="stat-value" id="st-classes">—</div><div class="stat-label">فصل دراسي</div></div></div>
+      <div class="stat is-info"><div class="stat-icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></div><div><div class="stat-value" id="st-students">—</div><div class="stat-label">طالب</div></div></div>
+      <div class="stat is-warning"><div class="stat-icon"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></div><div><div class="stat-value" id="st-teachers">—</div><div class="stat-label">مدرس / موظف</div></div></div>
+      <div class="stat is-success"><div class="stat-icon"><i class="fa-solid fa-book" aria-hidden="true"></i></div><div><div class="stat-value" id="st-subjects">—</div><div class="stat-label">مادة</div></div></div>
     </div>
 
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="classes">🏫 المراحل والصفوف والفصول</button>
-      <button class="tab-btn" data-tab="subjects">📚 المواد</button>
-      <button class="tab-btn" data-tab="teachers">👨‍🏫 المدرسين</button>
-      <button class="tab-btn" data-tab="assign">🔗 إسناد المواد</button>
-      <button class="tab-btn" data-tab="students">👨‍🎓 الطلاب</button>
-      <button class="tab-btn" data-tab="grades">📊 عرض الدرجات</button>
-      <button class="tab-btn" data-tab="terms">🗓️ الترمات والحصص</button>
-      <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
-      <button class="tab-btn" data-tab="logs">🐞 سجل الأخطاء</button>
+      <button class="tab-btn active" data-tab="classes"><i class="fa-solid fa-school" aria-hidden="true"></i> المراحل والصفوف والفصول</button>
+      <button class="tab-btn" data-tab="subjects"><i class="fa-solid fa-book" aria-hidden="true"></i> المواد</button>
+      <button class="tab-btn" data-tab="teachers"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> المدرسين</button>
+      <button class="tab-btn" data-tab="assign"><i class="fa-solid fa-link" aria-hidden="true"></i> إسناد المواد</button>
+      <button class="tab-btn" data-tab="students"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> الطلاب</button>
+      <button class="tab-btn" data-tab="grades"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> عرض الدرجات</button>
+      <button class="tab-btn" data-tab="terms"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> الترمات والحصص</button>
+      <button class="tab-btn" data-tab="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i> الإعدادات</button>
+      <button class="tab-btn" data-tab="logs"><i class="fa-solid fa-bug" aria-hidden="true"></i> سجل الأخطاء</button>
     </div>
 
     <!-- ============ Classes Tab ============ -->
@@ -56,7 +58,7 @@
               <label for="stage-name">اسم المرحلة</label>
               <input type="text" id="stage-name" class="form-control" placeholder="المرحلة المتوسطة" required>
             </div>
-            <button class="btn btn-block" type="submit">➕ إضافة المرحلة</button>
+            <button class="btn btn-block" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة المرحلة</button>
           </form>
         </section>
 
@@ -71,7 +73,7 @@
               <label for="grade-name">اسم الصف</label>
               <input type="text" id="grade-name" class="form-control" placeholder="الصف الأول المتوسط" required>
             </div>
-            <button class="btn btn-block" type="submit">➕ إضافة الصف</button>
+            <button class="btn btn-block" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة الصف</button>
           </form>
         </section>
 
@@ -86,22 +88,22 @@
               <label for="class-name">اسم الفصل</label>
               <input type="text" id="class-name" class="form-control" placeholder="فصل 1" required>
             </div>
-            <button class="btn btn-block" type="submit">➕ إضافة الفصل</button>
+            <button class="btn btn-block" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة الفصل</button>
           </form>
         </section>
       </div>
 
       <details class="collapsible" style="margin-top:18px;">
-        <summary>📥 الاستيراد من Excel (مراحل / صفوف / فصول)</summary>
+        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> الاستيراد من Excel (مراحل / صفوف / فصول)</summary>
         <div class="collapsible-body">
           <div class="card excel-import">
             <div class="card-head">
               <h3>استيراد المراحل</h3>
-              <button type="button" id="stages-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              <button type="button" id="stages-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="stages-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="stages-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="stages-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
 
@@ -109,14 +111,14 @@
             <div class="card-head">
               <h3>استيراد الصفوف</h3>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" id="grades-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام المراحل</button>
-                <button type="button" id="grades-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+                <button type="button" id="grades-idref-btn" class="btn btn-warning btn-sm"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> مرجع أرقام المراحل</button>
+                <button type="button" id="grades-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
               </div>
             </div>
             <p class="muted" style="margin-top:0;">الأعمدة: <code>stage_id</code> , <code>name</code> , <code>sort_order</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="grades-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="grades-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="grades-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
 
@@ -124,14 +126,14 @@
             <div class="card-head">
               <h3>استيراد الفصول</h3>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" id="classes-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الصفوف</button>
-                <button type="button" id="classes-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+                <button type="button" id="classes-idref-btn" class="btn btn-warning btn-sm"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> مرجع أرقام الصفوف</button>
+                <button type="button" id="classes-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
               </div>
             </div>
             <p class="muted" style="margin-top:0;">الأعمدة: <code>grade_level_id</code> , <code>name</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="classes-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="classes-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="classes-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
         </div>
@@ -156,33 +158,33 @@
           </div>
           <div class="form-group">
             <label for="subject-max">الدرجة القصوى للاختبار</label>
-            <input type="number" id="subject-max" class="form-control" value="100" min="1">
+            <input type="number" id="subject-max" class="form-control" placeholder=" " value="100" min="1">
           </div>
           <div class="form-group">
             <label for="subject-absence-max">الدرجة القصوى للغياب</label>
-            <input type="number" id="subject-absence-max" class="form-control" value="5" min="0">
+            <input type="number" id="subject-absence-max" class="form-control" placeholder=" " value="5" min="0">
           </div>
           <div class="form-group">
             <label for="subject-participation-max">الدرجة القصوى للمشاركة</label>
-            <input type="number" id="subject-participation-max" class="form-control" value="5" min="0">
+            <input type="number" id="subject-participation-max" class="form-control" placeholder=" " value="5" min="0">
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit">➕ إضافة المادة</button>
+            <button class="btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة المادة</button>
           </div>
         </form>
       </section>
 
       <details class="collapsible">
-        <summary>📥 استيراد المواد من Excel</summary>
+        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> استيراد المواد من Excel</summary>
         <div class="collapsible-body">
           <div class="card excel-import">
             <div class="card-head">
               <h3>استيراد المواد</h3>
-              <button type="button" id="subjects-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              <button type="button" id="subjects-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="subjects-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="subjects-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="subjects-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
         </div>
@@ -203,11 +205,11 @@
         <form id="teacher-form" class="grid-4">
           <div class="form-group">
             <label for="teacher-name">الاسم الكامل</label>
-            <input type="text" id="teacher-name" class="form-control" required>
+            <input type="text" id="teacher-name" class="form-control" placeholder=" " required>
           </div>
           <div class="form-group">
             <label for="teacher-email">البريد الإلكتروني</label>
-            <input type="email" id="teacher-email" class="form-control" required dir="ltr">
+            <input type="email" id="teacher-email" class="form-control" placeholder=" " required dir="ltr">
           </div>
           <div class="form-group">
             <label for="teacher-password">كلمة المرور المؤقتة</label>
@@ -222,24 +224,24 @@
             </select>
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit">➕ إضافة</button>
+            <button class="btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة</button>
           </div>
         </form>
-        <p class="hint">💡 تأكد من تعطيل "Confirm email" في Supabase Auth ليستطيع المدرس الدخول فوراً.</p>
+        <p class="hint"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> تأكد من تعطيل "Confirm email" في Supabase Auth ليستطيع المدرس الدخول فوراً.</p>
       </section>
 
       <details class="collapsible">
-        <summary>📥 استيراد المدرسين من Excel</summary>
+        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> استيراد المدرسين من Excel</summary>
         <div class="collapsible-body">
           <div class="card excel-import">
             <div class="card-head">
               <h3>استيراد المدرسين</h3>
-              <button type="button" id="teachers-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+              <button type="button" id="teachers-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
             </div>
             <p class="muted" style="margin-top:0;">الأعمدة: <code>full_name</code> , <code>email</code> , <code>password</code> , <code>role</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="teachers-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="teachers-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="teachers-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
         </div>
@@ -272,7 +274,7 @@
             <div id="assign-classes"></div>
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit">🔗 حفظ الإسناد</button>
+            <button class="btn" type="submit"><i class="fa-solid fa-link" aria-hidden="true"></i> حفظ الإسناد</button>
           </div>
         </form>
       </section>
@@ -288,10 +290,10 @@
     <div class="tab-panel" data-panel="students">
       <section class="card">
         <h3>إضافة طالب</h3>
-        <form id="student-form" class="grid-4">
+        <form id="student-form" class="grid-2">
           <div class="form-group">
             <label for="student-name">الاسم الكامل</label>
-            <input type="text" id="student-name" class="form-control" required>
+            <input type="text" id="student-name" class="form-control" placeholder=" " required>
           </div>
           <div class="form-group">
             <label for="student-class">الفصل</label>
@@ -299,37 +301,37 @@
           </div>
           <div class="form-group">
             <label for="student-nid">رقم الهوية (اختياري)</label>
-            <input type="text" id="student-nid" class="form-control">
+            <input type="text" id="student-nid" class="form-control" placeholder=" ">
           </div>
           <div class="form-group">
-            <label for="student-phone">جوال الطالب (اختياري)</label>
-            <input type="tel" id="student-phone" class="form-control" dir="ltr">
+            <label for="student-phone">جوال الطالب</label>
+            <input type="tel" id="student-phone" class="form-control" placeholder=" " dir="ltr">
           </div>
           <div class="form-group">
-            <label for="guardian-phone">جوال ولي الأمر (اختياري)</label>
-            <input type="tel" id="guardian-phone" class="form-control" dir="ltr">
+            <label for="guardian-phone">جوال ولي الأمر</label>
+            <input type="tel" id="guardian-phone" class="form-control" placeholder=" " dir="ltr">
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit">➕ إضافة الطالب</button>
+            <button class="btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة الطالب</button>
           </div>
         </form>
       </section>
 
       <details class="collapsible">
-        <summary>📥 استيراد الطلاب من Excel</summary>
+        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> استيراد الطلاب من Excel</summary>
         <div class="collapsible-body">
           <div class="card excel-import">
             <div class="card-head">
               <h3>استيراد الطلاب</h3>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" id="students-idref-btn" class="btn btn-warning btn-sm">📋 مرجع أرقام الفصول</button>
-                <button type="button" id="students-template-btn" class="btn btn-secondary btn-sm">⬇️ تحميل قالب</button>
+                <button type="button" id="students-idref-btn" class="btn btn-warning btn-sm"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> مرجع أرقام الفصول</button>
+                <button type="button" id="students-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
               </div>
             </div>
             <p class="muted" style="margin-top:0;">الأعمدة: <code>class_id</code> , <code>full_name</code> , <code>national_id</code> , <code>phone_country</code> , <code>student_phone</code> , <code>guardian_phone</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="students-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
-              <button type="button" id="students-import-btn" class="btn">📤 رفع ومعاينة</button>
+              <button type="button" id="students-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
             </div>
           </div>
         </div>
@@ -338,7 +340,11 @@
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">قائمة الطلاب</h3>
-          <input type="search" id="students-search" class="form-control" placeholder="🔍 بحث بالاسم أو الفصل أو الجوال..." style="max-width:280px;">
+          <div class="form-group has-icon search-field">
+            <label for="students-search">بحث في الطلاب</label>
+            <i class="fa-solid fa-magnifying-glass field-icon" aria-hidden="true"></i>
+            <input type="search" id="students-search" class="form-control" placeholder="الاسم أو الفصل أو الجوال">
+          </div>
         </div>
         <div class="table-scroll">
           <div id="students-list"></div>
@@ -360,7 +366,7 @@
             <select id="gv-subject" class="form-control"></select>
           </div>
           <div class="form-actions">
-            <button id="gv-load" class="btn">🔍 عرض</button>
+            <button id="gv-load" class="btn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> عرض</button>
           </div>
         </div>
       </section>
@@ -384,7 +390,7 @@
       <section class="card">
         <h3>الترمات الدراسية</h3>
         <p class="muted" style="margin-top:-6px;">
-          حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (الأحد ← الخميس) تلقائياً في صفحة الحضور.
+          حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (من الأحد إلى الخميس) تلقائياً في صفحة الحضور.
         </p>
         <form id="term-form" class="grid-4">
           <div class="form-group">
@@ -413,10 +419,10 @@
           </div>
           <div class="form-group">
             <label for="term-periods">عدد الحصص اليومية</label>
-            <input type="number" id="term-periods" class="form-control" value="7" min="1" max="12">
+            <input type="number" id="term-periods" class="form-control" placeholder=" " value="7" min="1" max="12">
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit">💾 حفظ الترم</button>
+            <button class="btn" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الترم</button>
           </div>
         </form>
       </section>
@@ -431,13 +437,13 @@
     <div class="tab-panel" data-panel="settings">
       <section class="card">
         <h3>معادلات احتساب الغياب والمشاركة</h3>
-        <p class="hint" id="settings-readonly" hidden>🔒 التعديل متاح لمدير النظام فقط.</p>
+        <p class="hint" id="settings-readonly" hidden><i class="fa-solid fa-lock" aria-hidden="true"></i> التعديل متاح لمدير النظام فقط.</p>
         <form id="settings-form">
           <div class="grid-3">
             <div class="form-group"><label for="set-absences_per_point">كم مرة غياب تخصم درجة واحدة؟</label>
-              <input type="number" id="set-absences_per_point" class="form-control" min="1" max="100" required></div>
+              <input type="number" id="set-absences_per_point" class="form-control" placeholder=" " min="1" max="100" required></div>
             <div class="form-group"><label for="set-activities_per_point">كم مشاركة/واجب تساوي درجة واحدة؟</label>
-              <input type="number" id="set-activities_per_point" class="form-control" min="1" max="100" required></div>
+              <input type="number" id="set-activities_per_point" class="form-control" placeholder=" " min="1" max="100" required></div>
             <div class="form-group"><label for="set-score_step">دقة الدرجة</label>
               <select id="set-score_step" class="form-control">
                 <option value="1">درجات كاملة</option><option value="0.5">نصف درجة</option><option value="0.25">ربع درجة</option>
@@ -455,14 +461,14 @@
           </div>
           <p class="muted">الدرجة القصوى للغياب والمشاركة تُحدد لكل مادة من تبويب "المواد".</p>
           <div id="settings-preview" class="table-scroll" style="margin-bottom:14px;"></div>
-          <button class="btn" type="submit">💾 حفظ وتطبيق على كل الدرجات</button>
+          <button class="btn" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ وتطبيق على كل الدرجات</button>
         </form>
       </section>
       <section class="card" id="face-sync-card">
         <h3>الربط مع نظام بصمة الوجه</h3>
         <p class="muted" style="margin-top:-6px;">برنامج صغير على جهاز نظام البصمة يرسل الحضور تلقائياً كل صباح، فتظهر الحالة جاهزة للمعلم عند رصد الحصة. طريقة التركيب في <code>integrations/face-sync/README.md</code></p>
         <div id="face-sync-status" class="chips" style="margin-bottom:12px;"></div>
-        <button type="button" class="btn btn-secondary" id="face-key-btn">🔑 إنشاء مفتاح الربط</button>
+        <button type="button" class="btn btn-secondary" id="face-key-btn"><i class="fa-solid fa-key" aria-hidden="true"></i> إنشاء مفتاح الربط</button>
       </section>
     </div>
 
@@ -471,16 +477,16 @@
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">سجل الأخطاء</h3>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <select id="log-severity" class="form-control" style="width:auto;" aria-label="النوع">
+          <div class="toolbar">
+            <div class="form-group"><label for="log-severity">النوع</label><select id="log-severity" class="form-control">
               <option value="">كل الأنواع</option><option value="error">أعطال</option><option value="warning">تنبيهات</option>
-            </select>
-            <select id="log-status" class="form-control" style="width:auto;" aria-label="الحالة">
+            </select></div>
+            <div class="form-group"><label for="log-status">الحالة</label><select id="log-status" class="form-control">
               <option value="open">غير محلولة</option><option value="resolved">محلولة</option><option value="">الكل</option>
-            </select>
-            <button type="button" class="btn" id="log-refresh">🔄 تحديث</button>
-            <button type="button" class="btn btn-secondary" id="log-download">⬇️ ملف log</button>
-            <button type="button" class="btn btn-danger" id="log-clear">🧹 تنظيف</button>
+            </select></div>
+            <button type="button" class="btn" id="log-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> تحديث</button>
+            <button type="button" class="btn btn-secondary" id="log-download"><i class="fa-solid fa-download" aria-hidden="true"></i> ملف log</button>
+            <button type="button" class="btn btn-danger" id="log-clear"><i class="fa-solid fa-broom" aria-hidden="true"></i> تنظيف</button>
           </div>
         </div>
         <div class="table-scroll"><div id="log-list"></div></div>
@@ -493,11 +499,11 @@
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="import-modal-title">معاينة الاستيراد</h2>
-        <button class="modal-close" onclick="closeImportModal()" title="إغلاق">×</button>
+        <button class="modal-close" onclick="closeImportModal()" title="إغلاق"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <p class="muted" style="margin-top:0;">
-          ✏️ يمكنك تعديل أي خلية قبل الحفظ. الصفوف اللي فيها <span style="color:#e5484d;">⚠️</span>
+          <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> يمكنك تعديل أي خلية قبل الحفظ. الصفوف اللي فيها <span style="color:#e5484d;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
           محتاجة تعديل — اختر من القائمة المنسدلة.
         </p>
         <div class="modal-table-wrap">
@@ -511,7 +517,7 @@
         <span id="import-modal-count" class="muted"></span>
         <div style="display:flex; gap:8px;">
           <button onclick="closeImportModal()" class="btn btn-secondary">إلغاء</button>
-          <button onclick="confirmImport()" class="btn">💾 حفظ البيانات</button>
+          <button onclick="confirmImport()" class="btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ البيانات</button>
         </div>
       </div>
     </div>

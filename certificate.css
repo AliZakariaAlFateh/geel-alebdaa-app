@@ -610,13 +610,13 @@
   flex-shrink: 0;
 }
 
-/* ⭐⭐ الفوتر — دلوقتي بينزل لأسفل الصفحة تلقائيًا */
+/* الفوتر — دلوقتي بينزل لأسفل الصفحة تلقائيًا */
 .cert-footer-block {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 20px;
-  margin-top: auto;         /* ⭐ ده السر */
+  margin-top: auto;         /* ده السر */
   margin-bottom: 12mm;      /* مساحة للشريط السفلي */
   padding-top: 10px;
   flex-shrink: 0;
@@ -682,7 +682,7 @@
 }
 .certificate-card:not(:last-child) { page-break-after: always; }
 
-/* ⭐⭐ الهيدر */
+/* الهيدر */
 .cert-header {
   position: relative;
   width: 100%;
@@ -692,7 +692,7 @@
   background: #fff;
 }
 
-/* ⭐ الخلفية الذهبية — فوق بالكامل */
+/* الخلفية الذهبية — فوق بالكامل */
 .cert-header .bg-gold {
   position: absolute;
   top: -10px;
@@ -704,7 +704,7 @@
   z-index: 1;
 }
 
-/* ⭐⭐ الخلفية التركوازية — فوق الشمال (فوق الذهبي) */
+/* الخلفية التركوازية — فوق الشمال (فوق الذهبي) */
 .cert-header .bg-turq {
   position: absolute;
   top: 0;
@@ -716,7 +716,7 @@
   z-index: 2;
 }
 
-/* ⭐⭐ الشعارات — فوق كل حاجة */
+/* الشعارات — فوق كل حاجة */
 .cert-logos {
   position: absolute;
   bottom: 15mm;
@@ -736,7 +736,7 @@
   filter: drop-shadow(0 1px 3px rgba(0,0,0,0.2));
 }
 
-/* ⭐⭐ شريط العنوان — تحت الهيدر مباشرة */
+/* شريط العنوان — تحت الهيدر مباشرة */
 .cert-title-bar {
   display: flex;
   align-items: center;
@@ -770,7 +770,7 @@
   background: #fff;
 }
 
-/* ⭐⭐ جسم المحتوى */
+/* جسم المحتوى */
 .cert-body {
   flex: 1;
   padding: 3mm 8mm 2mm;
@@ -963,7 +963,7 @@
   margin: 0 auto;
 }
 
-/* ⭐⭐ الخلفية السفلية */
+/* الخلفية السفلية */
 .cert-bottom {
   position: absolute;
   bottom: 0;
@@ -990,6 +990,6 @@
   object-fit: cover;
   object-position: top left;
   z-index: 2;
-  mix-blend-mode: multiply;   /* ⭐ السطر السحري */
+  mix-blend-mode: multiply;   /* السطر السحري */
 }
 

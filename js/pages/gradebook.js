@@ -31,7 +31,7 @@ class GradebookPage {
     });
     await this.picker.load();
     if (!this.picker.hasAssignments) {
-      $('students-area').innerHTML = emptyState('🔗', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
+      $('students-area').innerHTML = emptyState('link', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
       return;
     }
 
@@ -66,10 +66,10 @@ class GradebookPage {
     const { classId, subjectId } = this.picker;
     this.dirty = false;
     this.students = [];
-    if (!classId || !subjectId) { area.innerHTML = emptyState('📋', 'اختر الفصل والمادة لعرض الطلاب'); return; }
+    if (!classId || !subjectId) { area.innerHTML = emptyState('clipboard-list', 'اختر الفصل والمادة لعرض الطلاب'); return; }
 
     const token = ++this.token;
-    area.innerHTML = emptyState('⏳', 'جاري التحميل...');
+    area.innerHTML = emptyState('spinner', 'جاري التحميل...');
     try {
       const rows = await callRpc('get_class_gradebook', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term });
       if (token !== this.token) return;
@@ -85,7 +85,7 @@ class GradebookPage {
 
   render() {
     const area = $('students-area');
-    if (!this.students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); return; }
+    if (!this.students.length) { area.innerHTML = emptyState('users-slash', 'لا يوجد طلاب في هذا الفصل'); return; }
     const totalMax = GRADE_PARTS.reduce((t, p) => t + this.maxOf(p), 0);
     area.innerHTML = `
       <table class="data-table grade-table">
@@ -102,7 +102,7 @@ class GradebookPage {
               <small class="muted row-sub">${s.sessions ? `غياب ${s.absent} • أنشطة ${s.activities} • ${s.sessions} حصة` : 'لا يوجد رصد حضور'}</small></td>
             ${GRADE_PARTS.map(p => this.inputHtml(s, p)).join('')}
             <td class="num"><b class="row-total"></b></td>
-            ${this.isAdmin ? `<td><button type="button" class="btn btn-sm btn-secondary" data-print="${s.student_id}">🖨️ شهادة</button></td>` : ''}
+            ${this.isAdmin ? `<td><button type="button" class="btn btn-sm btn-secondary" data-print="${s.student_id}">${icon('print')} شهادة</button></td>` : ''}
           </tr>`).join('')}
         </tbody>
       </table>`;
@@ -197,7 +197,7 @@ class GradebookPage {
       await callRpc('save_grades_bulk', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term, p_rows: rows });
       await closeDialog();
     } catch (e) { await closeDialog(); return showError('فشل الحفظ', e); }
-    toast(`تم حفظ درجات ${rows.length} طالب ✅`, 'success');
+    toast(`تم حفظ درجات ${rows.length} طالب`, 'success');
     await this.load();
   }
 

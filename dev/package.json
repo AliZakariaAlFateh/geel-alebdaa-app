@@ -1,0 +1,12 @@
+{
+  "name": "geel-alebdaa-dev",
+  "private": true,
+  "type": "module",
+  "description": "قاعدة بيانات محلية للتطوير — لا تُرفع مع الموقع. التفاصيل في database/README.md",
+  "scripts": {
+    "start": "node server.mjs",
+    "reset": "node server.mjs --reset",
+    "build:sql": "node build-sql.mjs"
+  },
+  "dependencies": { "@electric-sql/pglite": "0.6.4" }
+}

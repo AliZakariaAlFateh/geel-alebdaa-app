@@ -4,7 +4,7 @@
 -- التقييم الأسبوعي، جوالات الطلاب، سجل الأخطاء، والربط مع نظام بصمة الوجه.
 --
 -- التشغيل: Supabase → SQL Editor → الصق الملف كاملاً → Run
---   • شغّله بعد Fourth_Attendance_Supabase_SQL.txt وقبل رفع نسخة الموقع الجديدة.
+--   • شغّله بعد 002_attendance.sql وقبل رفع نسخة الموقع الجديدة.
 --   • آمن للتشغيل أكثر من مرة، وكله داخل Transaction: لو حصل خطأ لا يتغير شيء.
 --   • لا يحذف أي درجات أو حضور قديم.
 -- ============================================================================
@@ -14,7 +14,7 @@ begin;
 do $$
 begin
   if to_regclass('public.attendance') is null or to_regclass('public.academic_terms') is null then
-    raise exception 'شغّل ملف Fourth_Attendance_Supabase_SQL.txt أولاً';
+    raise exception 'شغّل ملف 002_attendance.sql أولاً';
   end if;
   if (select format_type(atttypid, atttypmod) from pg_attribute
       where attrelid = 'public.students'::regclass and attname = 'id') <> 'bigint' then

@@ -132,7 +132,7 @@ function renderImportRow(type, row, i, cols) {
       const opts = source.map(s =>
         `<option value="${s.id}" ${String(val) === String(s.id) ? 'selected' : ''}>${esc(col.getLabel(s))}</option>`
       ).join('');
-      const invalidMark = (val && !hasMatch) ? `⚠️ #${val} غير موجود — ` : '';
+      const invalidMark = (val && !hasMatch) ? `#${val} غير موجود — ` : '';
       return `<td><select class="form-control input-sm ${val && !hasMatch ? 'input-error' : ''}" data-row="${i}" data-key="${col.key}">
         <option value="">${invalidMark}— اختر —</option>${opts}</select></td>`;
     }
@@ -140,7 +140,7 @@ function renderImportRow(type, row, i, cols) {
   }).join('');
 
   return `<tr data-row="${i}">${cells}<td>
-    <button class="btn btn-sm btn-danger" onclick="window.__removeImportRow(${i})" title="حذف هذا الصف">×</button>
+    <button class="btn btn-sm btn-danger" onclick="window.__removeImportRow(${i})" title="حذف هذا الصف">${icon('xmark')}</button>
   </td></tr>`;
 }
 

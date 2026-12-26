@@ -24,7 +24,7 @@ class EvaluationsPage {
     });
     await this.picker.load();
     if (!this.picker.hasAssignments) {
-      $('ev-area').innerHTML = emptyState('🔗', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
+      $('ev-area').innerHTML = emptyState('link', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
       return;
     }
 
@@ -60,12 +60,12 @@ class EvaluationsPage {
     const { classId, subjectId } = this.picker;
     this.dirty = false;
     $('ev-save').disabled = true;
-    if (!this.week) { area.innerHTML = emptyState('🗓️', 'لا توجد أسابيع دراسية بعد — أضف الترمات من لوحة التحكم'); return; }
+    if (!this.week) { area.innerHTML = emptyState('calendar-days', 'لا توجد أسابيع دراسية بعد — أضف الترمات من لوحة التحكم'); return; }
     $('ev-range').textContent = `${fmtHijri(parseISO(this.week))} — ${fmtGregorian(parseISO(this.week))}`;
-    if (!classId || !subjectId) { area.innerHTML = emptyState('⭐', 'اختر الفصل والمادة لبدء التقييم'); return; }
+    if (!classId || !subjectId) { area.innerHTML = emptyState('star', 'اختر الفصل والمادة لبدء التقييم'); return; }
 
     const token = ++this.token;
-    area.innerHTML = emptyState('⏳', 'جاري التحميل...');
+    area.innerHTML = emptyState('spinner', 'جاري التحميل...');
     try {
       const rows = await callRpc('get_week_evaluations', { p_class_id: classId, p_subject_id: subjectId, p_week: this.week });
       if (token !== this.token) return;
@@ -77,12 +77,12 @@ class EvaluationsPage {
 
   static starsHtml(key, value, label) {
     return `<div class="stars" data-key="${key}" data-value="${value || 0}" role="group" aria-label="${esc(label)}">
-      ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} من 5">★</button>`).join('')}</div>`;
+      ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} من 5">${icon('star')}</button>`).join('')}</div>`;
   }
 
   render(rows) {
     const area = $('ev-area');
-    if (!rows.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); return; }
+    if (!rows.length) { area.innerHTML = emptyState('users-slash', 'لا يوجد طلاب في هذا الفصل'); return; }
     area.innerHTML = `
       <table class="data-table">
         <thead><tr><th>#</th><th>الطالب</th>${Object.values(EVAL_CRITERIA).map(l => `<th class="num">${l}</th>`).join('')}<th>تعليق المعلم</th></tr></thead>
@@ -129,7 +129,7 @@ class EvaluationsPage {
       });
       await closeDialog();
       this.dirty = false;
-      toast(`تم حفظ تقييم ${saved} طالب ✅`, 'success');
+      toast(`تم حفظ تقييم ${saved} طالب`, 'success');
     } catch (e) { await closeDialog(); showError('فشل الحفظ', e); }
   }
 }

@@ -190,17 +190,55 @@ code {
 }
 .stat-value { font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--text); }
 .stat-label { font-size: 13px; color: var(--muted); font-weight: 600; }
-.stat.is-success .stat-icon { background: var(--success-50); }
-.stat.is-danger  .stat-icon { background: var(--danger-50); }
-.stat.is-warning .stat-icon { background: var(--warning-50); }
-.stat.is-info    .stat-icon { background: var(--info-50); }
+.stat.is-success .stat-icon { background: var(--success-50); color: #0c7a3c; }
+.stat.is-danger  .stat-icon { background: var(--danger-50); color: #b4282d; }
+.stat.is-warning .stat-icon { background: var(--warning-50); color: #9a6a06; }
+.stat.is-info    .stat-icon { background: var(--info-50); color: #1d5fc4; }
 
 /* ================= Forms ================= */
-.form-group { margin-bottom: 14px; }
-.form-group label {
-  display: block; margin-bottom: 6px;
-  font-weight: 700; font-size: 13px; color: var(--text-2);
+/* العنوان العائم: يستقر داخل الحقل الفاضي، ويصعد على الإطار عند التركيز أو وجود قيمة.
+   الوضع الافتراضي "صاعد"، فالمتصفح القديم الذي لا يدعم :has() يعرضه ثابتاً أعلى الحقل. */
+.form-group { --field-bg: #fff; --field-h: 46px; position: relative; margin-bottom: 18px; }
+.form-group > label:not([for]) { display: block; margin-bottom: 6px; font-weight: 700; font-size: 13px; color: var(--text-2); }
+.form-group > label[for] {
+  position: absolute; z-index: 2; top: 0; inset-inline-start: 9px;
+  max-width: calc((100% - 18px) / .84); padding: 0 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--text-2);
+  /* النصف السفلي فقط بلون الحقل حتى يقطع خط الإطار فوق أي خلفية */
+  background: linear-gradient(transparent calc(50% - 1px), var(--field-bg) calc(50% - 1px));
+  transform: translateY(-50%) scale(.84); transform-origin: right center;
+  pointer-events: none; transition: top .18s ease, transform .18s ease, color .18s ease;
 }
+.form-group .form-control { height: var(--field-h); padding-block: 8px; }
+.form-group .form-control::placeholder { color: var(--muted); opacity: 0; transition: opacity .18s; }
+.form-group .form-control:focus::placeholder { opacity: .75; }
+
+.form-group:is(:has(.form-control:placeholder-shown), :has(option[data-prompt]:checked), :has(select:empty)):not(:focus-within) > label[for] {
+  top: calc(var(--field-h) / 2); transform: translateY(-50%);
+  max-width: calc(100% - 18px); background: none; font-weight: 500; color: var(--muted);
+}
+.form-group:has(option[data-prompt]:checked):not(:focus-within) select { color: transparent; }
+.form-group select option { color: var(--text); }
+.form-group:focus-within > label[for] { color: var(--primary-700); }
+.form-group:has(.input-error) > label[for] { color: #b4282d !important; }
+.form-group:has(.form-control:disabled) { --field-bg: #f4f6f7; }
+.form-group:has(.input-error) { --field-bg: var(--danger-50); }
+
+/* حقل بأيقونة */
+.field-icon { position: absolute; z-index: 1; right: 14px; top: calc(var(--field-h) / 2); transform: translateY(-50%); color: var(--muted); pointer-events: none; transition: color .18s; }
+.form-group:focus-within .field-icon { color: var(--primary); }
+.form-group.has-icon .form-control { padding-right: 40px; padding-left: 40px; }
+.form-group.has-icon:has(.form-control:placeholder-shown):not(:focus-within) > label[for] { inset-inline-start: 34px; max-width: calc(100% - 80px); }
+/* حقل الجوال: نترك مكان العلم وكود الدولة على اليسار */
+.form-group:has(.iti .form-control:placeholder-shown):not(:focus-within) > label[for] { max-width: calc(100% - 112px); }
+.hint + .form-group { margin-top: 18px; }
+.search-field { width: 280px; max-width: 100%; }
+.card > .grid-3:last-child { margin-bottom: -16px; }
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.toolbar .form-group, .card-head > .form-group, .bulk-fill-bar .form-group { margin-bottom: 0; }
+.toolbar .form-group { min-width: 140px; }
+
 .form-control {
   width: 100%;
   padding: 10px 12px;
@@ -216,7 +254,7 @@ select.form-control { cursor: pointer; }
 .form-control:hover { border-color: var(--primary-200); }
 .form-control:focus {
   outline: none; border-color: var(--primary);
-  box-shadow: 0 0 0 4px rgba(30,168,164,.15);
+  box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 4px rgba(30,168,164,.12);
 }
 .form-control:disabled { background: #f4f6f7; cursor: not-allowed; }
 input[type="file"].form-control { padding: 8px; background: var(--primary-50); }
@@ -225,7 +263,7 @@ input[type="file"].form-control { padding: 8px; background: var(--primary-50); }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .grid-3 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .grid-4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.form-actions { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; padding-bottom: 14px; }
+.form-actions { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; padding-bottom: 18px; }
 
 /* ================= Buttons ================= */
 .btn {
@@ -274,6 +312,7 @@ input[type="file"].form-control { padding: 8px; background: var(--primary-50); }
   box-shadow: var(--shadow-sm); scrollbar-width: thin;
 }
 .tab-btn {
+  display: inline-flex; align-items: center; gap: 8px;
   background: transparent; border: 0;
   padding: 9px 16px; border-radius: 10px; cursor: pointer;
   font-family: inherit; font-size: 14px; font-weight: 700; color: var(--text-2);
@@ -341,7 +380,7 @@ input[type="file"].form-control { padding: 8px; background: var(--primary-50); }
 .data-table td.num, .data-table th.num { text-align: center; }
 
 .empty-state { text-align: center; color: var(--muted); padding: 36px 16px; }
-.empty-state .icon { font-size: 36px; display: block; margin-bottom: 6px; opacity: .8; }
+.empty-state .icon { font-size: 34px; display: block; margin-bottom: 10px; color: var(--primary-200); }
 
 /* ================= Badges ================= */
 .badge {
@@ -357,12 +396,11 @@ input[type="file"].form-control { padding: 8px; background: var(--primary-50); }
 
 /* ================= Bulk fill bar ================= */
 .bulk-fill-bar {
-  display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   background: var(--gold-50); border: 1px dashed rgba(201,162,39,.6);
-  border-radius: var(--radius-sm); padding: 12px 14px; margin-top: 14px;
+  border-radius: var(--radius-sm); padding: 18px 14px 14px; margin-top: 14px;
 }
-.bulk-field { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
-.bulk-field label { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.bulk-fill-bar .form-group { width: 170px; }
 
 /* ================= Excel import cards ================= */
 .excel-import { background: linear-gradient(180deg, #fbfefe, var(--primary-50)); border: 1px dashed var(--primary-200); }
@@ -376,7 +414,7 @@ details.collapsible > summary {
   display: flex; align-items: center; gap: 8px;
 }
 details.collapsible > summary::-webkit-details-marker { display: none; }
-details.collapsible > summary::after { content: "▾"; margin-inline-start: auto; transition: transform .2s; }
+details.collapsible > summary::after { content: "\f078"; font: 900 12px "Font Awesome 6 Free"; margin-inline-start: auto; transition: transform .2s; }
 details.collapsible[open] > summary::after { transform: rotate(180deg); }
 details.collapsible > .collapsible-body { padding: 0 20px 6px; }
 details.collapsible .card { box-shadow: none; }
@@ -396,7 +434,7 @@ details.collapsible .card { box-shadow: none; }
   display: flex; justify-content: space-between; align-items: center; background: var(--primary-50);
 }
 .modal-header h2 { margin: 0; color: var(--primary-800); font-size: 18px; }
-.modal-close { background: transparent; border: none; font-size: 30px; cursor: pointer; color: var(--muted); line-height: 1; padding: 0 8px; }
+.modal-close { background: transparent; border: none; font-size: 20px; cursor: pointer; color: var(--muted); line-height: 1; padding: 6px 8px; }
 .modal-close:hover { color: var(--danger); }
 .modal-body { flex: 1; overflow-y: auto; padding: 16px 24px; }
 .modal-table-wrap { overflow-x: auto; max-height: 60vh; }
@@ -448,13 +486,12 @@ body[data-page="login"] {
 .login-hero p { margin: 0; opacity: .9; font-size: 14px; }
 .login-body { padding: 24px; }
 .login-body .btn { width: 100%; padding: 12px; font-size: 15px; }
-.input-icon { position: relative; }
-.input-icon .form-control { padding-inline-start: 40px; }
-.input-icon .icon { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); opacity: .55; pointer-events: none; }
 .toggle-pass {
-  position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%);
-  background: transparent; border: 0; cursor: pointer; font-size: 16px; opacity: .65;
+  position: absolute; z-index: 1; left: 4px; top: calc(var(--field-h) / 2); transform: translateY(-50%);
+  width: 36px; height: 36px; background: transparent; border: 0; border-radius: 8px; cursor: pointer; font-size: 15px; color: var(--muted);
 }
+.toggle-pass:hover { color: var(--primary-700); }
+.toggle-pass:focus-visible { outline: 2px solid var(--primary); }
 .login-foot { text-align: center; color: var(--muted); font-size: 12px; padding: 0 24px 18px; }
 #error-msg { color: var(--danger); text-align: center; margin: 12px 0 0; min-height: 1em; font-weight: 600; }
 
@@ -537,6 +574,7 @@ tr.row-absent td { background: #fff7f7; }
   display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 18px;
   background: rgba(0, 0, 0, .14); padding: 4px 12px; font-size: 13px;
 }
+.env-badge { background: var(--gold); color: #fff; border-radius: 999px; padding: 0 12px; font-size: 12px; }
 .date-bar span + span { border-inline-start: 1px solid rgba(255, 255, 255, .35); padding-inline-start: 18px; }
 
 /* ================= رصد الحصة ================= */
@@ -572,11 +610,12 @@ tr.row-absent td { background: #fff7f7; }
 .note-list { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; }
 .note-list li { border-bottom: 1px solid var(--border); padding: 7px 2px; font-size: 14px; }
 .note-list small { color: var(--muted); }
-.stars-text { color: var(--gold); letter-spacing: 1px; }
+.stars-text { color: var(--gold); font-size: 13px; }
+.stars-text .is-off { color: #d5dcde; }
 
 /* ================= التقييم ================= */
 .stars { display: inline-flex; direction: rtl; }
-.stars button { background: none; border: 0; cursor: pointer; font-size: 22px; line-height: 1; padding: 4px 2px; color: #d5dcde; }
+.stars button { background: none; border: 0; cursor: pointer; font-size: 18px; line-height: 1; padding: 5px 3px; color: #d5dcde; }
 .stars button.on { color: var(--gold); }
 .stars button:hover { transform: scale(1.15); }
 .stars button:focus-visible { outline: 2px solid var(--primary); border-radius: 6px; }

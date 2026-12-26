@@ -8,9 +8,9 @@ const ATT_STATUS = {
   excused: { label: 'بعذر', badge: 'info' }
 };
 const ROLL_CHECKS = {
-  participated: { label: 'المشاركة', icon: '✋' },
-  homework1:    { label: 'واجب 1',   icon: '📘' },
-  homework2:    { label: 'واجب 2',   icon: '📗' }
+  participated: { label: 'المشاركة', icon: 'hand' },
+  homework1:    { label: 'واجب 1',   icon: 'book-open' },
+  homework2:    { label: 'واجب 2',   icon: 'book-bookmark' }
 };
 const canParticipate = (status) => status === 'present' || status === 'late';
 
@@ -40,7 +40,7 @@ class AttendancePage {
     });
     await this.picker.load();
     if (!this.picker.hasAssignments) {
-      $('week-grid-wrap').innerHTML = emptyState('🔗', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
+      $('week-grid-wrap').innerHTML = emptyState('link', 'لم يتم إسناد أي فصل لك بعد — تواصل مع إدارة المدرسة.');
       return;
     }
 
@@ -119,11 +119,11 @@ class AttendancePage {
     const wrap = $('week-grid-wrap');
     const w = this.weeks[this.weekIdx];
     this.renderWeekBar();
-    if (!w) { wrap.innerHTML = emptyState('🗓️', 'لا يوجد ترم محدد — أضف الترمات من لوحة التحكم ← الترمات والحصص'); return; }
-    if (!this.picker.classId) { wrap.innerHTML = emptyState('🏫', 'اختر الفصل لعرض جدول الأسبوع'); return; }
+    if (!w) { wrap.innerHTML = emptyState('calendar-days', 'لا يوجد ترم محدد — أضف الترمات من تبويب «الترمات والحصص» في لوحة التحكم'); return; }
+    if (!this.picker.classId) { wrap.innerHTML = emptyState('school', 'اختر الفصل لعرض جدول الأسبوع'); return; }
 
     const token = ++this.loadToken;
-    wrap.innerHTML = emptyState('⏳', 'جاري التحميل...');
+    wrap.innerHTML = emptyState('spinner', 'جاري التحميل...');
     try {
       const rows = await callRpc('get_week_slots', { p_class_id: this.picker.classId, p_from: w.from, p_to: w.to });
       if (token !== this.loadToken) return;   // المستخدم غيّر الاختيار أثناء التحميل
@@ -158,17 +158,17 @@ class AttendancePage {
     const selected = this.slot?.date === date && this.slot?.period === period ? ' selected' : '';
     const attrs = `data-date="${date}" data-period="${period}"`;
     if (s && !s.can_edit) {
-      return `<button class="slot busy" disabled title="مرصودة لمادة أخرى">🔒 <span class="slot-subj">${esc(s.subject_name)}</span><small>${esc(s.teacher_name || '')}</small></button>`;
+      return `<button class="slot busy" disabled title="مرصودة لمادة أخرى">${icon('lock')} <span class="slot-subj">${esc(s.subject_name)}</span><small>${esc(s.teacher_name || '')}</small></button>`;
     }
     if (s) {
       return `<button class="slot done${s.absent ? ' has-absent' : ''}${selected}" ${attrs} title="${esc(s.teacher_name || '')}">
         <span class="slot-subj">${esc(s.subject_name || 'بدون مادة')}</span>
-        <span class="slot-counts"><span class="c-p">✓${s.present + s.excused}</span><span class="c-a">✗${s.absent}</span>${s.late ? `<span class="c-l">⏱${s.late}</span>` : ''}</span>
+        <span class="slot-counts"><span class="c-p">${icon('check')} ${s.present + s.excused}</span><span class="c-a">${icon('xmark')} ${s.absent}</span>${s.late ? `<span class="c-l">${icon('clock')} ${s.late}</span>` : ''}</span>
       </button>`;
     }
     if (date < this.term.start_date || date > this.term.end_date) return '<button class="slot disabled" disabled>خارج الترم</button>';
     if (date > today) return '<button class="slot disabled" disabled title="لا يمكن رصد يوم قادم">—</button>';
-    return `<button class="slot${selected}" ${attrs}>＋ رصد</button>`;
+    return `<button class="slot${selected}" ${attrs}>${icon('plus')} رصد</button>`;
   }
 
   // ---------------- رصد الحصة ----------------
@@ -198,7 +198,7 @@ class AttendancePage {
     $('roll-title').textContent = `رصد ${DAY_NAMES[d.getDay()]} — الحصة ${period}`;
     $('roll-date').textContent = fmtBoth(d);
     $('roll-clear').disabled = !recorded;
-    $('roll-area').innerHTML = emptyState('⏳', 'جاري تحميل الطلاب...');
+    $('roll-area').innerHTML = emptyState('spinner', 'جاري تحميل الطلاب...');
     try {
       const students = await callRpc('get_session_roll', { p_class_id: this.picker.classId, p_date: date, p_period: period });
       if (this.slot?.date !== date || this.slot?.period !== period) return;
@@ -211,12 +211,12 @@ class AttendancePage {
 
   renderRoll(students, recorded) {
     const area = $('roll-area');
-    if (!students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); this.updateSummary(); return; }
+    if (!students.length) { area.innerHTML = emptyState('users-slash', 'لا يوجد طلاب في هذا الفصل'); this.updateSummary(); return; }
 
     const usesGate = !recorded && students.some(s => s.gate_status);
     const hint = recorded ? '' : usesGate
-      ? '🪪 تم تعبئة الحالة مبدئياً من نظام البصمة — راجعها ثم احفظ.'
-      : '💡 الكل "حاضر" افتراضياً — استخدم أزرار تحديد الكل أو عدّل كل طالب ثم احفظ.';
+      ? icon('id-card') + ' تم تعبئة الحالة مبدئياً من نظام البصمة — راجعها ثم احفظ.'
+      : icon('lightbulb') + ' الكل "حاضر" افتراضياً — استخدم أزرار تحديد الكل أو عدّل كل طالب ثم احفظ.';
     area.innerHTML = `
       ${hint ? `<div class="hint" style="margin:10px;">${hint}</div>` : ''}
       <table class="data-table roll-table">
@@ -224,7 +224,7 @@ class AttendancePage {
           <th style="width:44px;">#</th><th>الطالب</th><th>الحالة</th>
           ${Object.entries(ROLL_CHECKS).map(([k, c]) => `
             <th class="num"><label class="check-all" title="تحديد / إلغاء الكل">
-              ${c.icon} ${c.label}<input type="checkbox" class="chk" data-all-check="${k}"></label></th>`).join('')}
+              ${icon(c.icon)} ${c.label}<input type="checkbox" class="chk" data-all-check="${k}"></label></th>`).join('')}
           <th>ملاحظات على الطالب</th>
         </tr></thead>
         <tbody>${students.map((s, i) => this.rollRowHtml(s, i)).join('')}</tbody>
@@ -235,7 +235,7 @@ class AttendancePage {
   rollRowHtml(s, i) {
     if (s.locked) {
       return `<tr><td>${i + 1}</td><td>${StudentCard.link(s.student_id, s.full_name)}</td>
-        <td colspan="5" class="muted">🔁 تم رصده في فصله السابق لهذه الحصة قبل النقل</td></tr>`;
+        <td colspan="5" class="muted">${icon('right-left')} تم رصده في فصله السابق لهذه الحصة قبل النقل</td></tr>`;
     }
     const status = s.status || s.gate_status || 'present';
     return `<tr data-sid="${s.student_id}" class="${status === 'absent' ? 'row-absent' : ''}">
@@ -292,7 +292,7 @@ class AttendancePage {
     const checked = (k) => rows.filter(tr => tr.querySelector(`[data-check="${k}"]`).checked).length;
     $('roll-summary').innerHTML =
       Object.entries(ATT_STATUS).map(([k, v]) => `<span class="badge badge-${v.badge}">${v.label} ${count(k)}</span>`).join('') +
-      Object.entries(ROLL_CHECKS).map(([k, c]) => `<span class="badge">${c.icon} ${c.label} ${checked(k)}</span>`).join('');
+      Object.entries(ROLL_CHECKS).map(([k, c]) => `<span class="badge">${icon(c.icon)} ${c.label} ${checked(k)}</span>`).join('');
     Object.keys(ROLL_CHECKS).forEach(k => {
       const all = document.querySelector(`[data-all-check="${k}"]`);
       if (!all) return;
@@ -331,7 +331,7 @@ class AttendancePage {
     } catch (e) { await closeDialog(); return showError('فشل الحفظ', e); }
     this.dirty = false;
     $('roll-clear').disabled = false;
-    toast(`تم حفظ الحصة ✅ — ${rows.length} طالب، ${rows.filter(r => r.status === 'absent').length} غائب`, 'success');
+    toast(`تم حفظ الحصة — ${rows.length} طالب، ${rows.filter(r => r.status === 'absent').length} غائب`, 'success');
     await this.loadWeek();
   }
 

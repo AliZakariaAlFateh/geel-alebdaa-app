@@ -64,7 +64,7 @@ async function loadTermsAdmin() {
     return;
   }
   _adminTerms = data || [];
-  if (!_adminTerms.length) { root.innerHTML = emptyState('🗓️', 'لا ترمات بعد'); return; }
+  if (!_adminTerms.length) { root.innerHTML = emptyState('calendar-days', 'لا ترمات بعد'); return; }
   root.innerHTML = `
     <table class="data-table">
       <thead><tr><th>الكود</th><th>الاسم</th><th>البداية</th><th>النهاية</th><th class="num">الأسابيع</th><th class="num">حصص/يوم</th><th>إجراء</th></tr></thead>
@@ -111,7 +111,7 @@ function bindTermsAdmin() {
     if (row.end_date < row.start_date) return toast('تاريخ النهاية قبل البداية!', 'warning');
     const { error } = await _supabase.from('academic_terms').upsert(row, { onConflict: 'code' });
     if (error) return toast(error.message, 'error');
-    toast('تم حفظ الترم ✅', 'success');
+    toast('تم حفظ الترم', 'success');
     form.reset(); $('term-periods').value = 7;
     loadTermsAdmin();
   });
@@ -133,7 +133,7 @@ window.__delTerm = async (id) => {
   if (!ok) return;
   const { error } = await _supabase.from('academic_terms').delete().eq('id', id);
   if (error) return toast(error.message, 'error');
-  toast('تم الحذف ✅', 'success');
+  toast('تم الحذف', 'success');
   loadTermsAdmin();
 };
 
@@ -229,8 +229,8 @@ function renderStagesTree() {
                 ${cls.map(c => `
                   <span class="chip">
                     ${esc(c.name)} <small style="opacity:.7;">#${c.id}</small>
-                    <button class="chip-x" onclick="window.__editClass('${c.id}')" title="تعديل" style="color:#f59e0b;">✎</button>
-                    <button class="chip-x" data-del-class="${c.id}" title="حذف">×</button>
+                    <button class="chip-x" onclick="window.__editClass('${c.id}')" title="تعديل" style="color:#f59e0b;">${icon('pen')}</button>
+                    <button class="chip-x" data-del-class="${c.id}" title="حذف">${icon('xmark')}</button>
                   </span>
                 `).join('') || '<span class="muted">لا فصول</span>'}
               </div>
@@ -256,7 +256,7 @@ async function delRow(table, id, label = 'العنصر') {
     Swal2.fire({ icon: 'error', title: 'فشل الحذف', text: error.message, customClass: { popup: 'swal-rtl' } });
     return;
   }
-  toast('تم الحذف بنجاح ✅', 'success');
+  toast('تم الحذف بنجاح', 'success');
   await loadAllAdminData();
 }
 
@@ -269,7 +269,7 @@ function bindAdminForms() {
     const { error } = await _supabase.from('stages').insert({ name });
     if (error) return toast(error.message, 'error');
     $('stage-name').value = '';
-    toast('تمت إضافة المرحلة ✅', 'success');
+    toast('تمت إضافة المرحلة', 'success');
     await loadAllAdminData();
   });
 
@@ -281,7 +281,7 @@ function bindAdminForms() {
     const { error } = await _supabase.from('grade_levels').insert({ stage_id, name });
     if (error) return toast(error.message, 'error');
     $('grade-name').value = '';
-    toast('تمت إضافة الصف ✅', 'success');
+    toast('تمت إضافة الصف', 'success');
     await loadAllAdminData();
   });
 
@@ -293,7 +293,7 @@ function bindAdminForms() {
     const { error } = await _supabase.from('classes').insert({ grade_level_id, name });
     if (error) return toast(error.message, 'error');
     $('class-name').value = '';
-    toast('تمت إضافة الفصل ✅', 'success');
+    toast('تمت إضافة الفصل', 'success');
     await loadAllAdminData();
   });
 
@@ -310,7 +310,7 @@ function bindAdminForms() {
     $('subject-max').value = 100;
     $('subject-absence-max').value = 5;
     $('subject-participation-max').value = 5;
-    toast('تمت إضافة المادة ✅', 'success');
+    toast('تمت إضافة المادة', 'success');
     await loadAllAdminData();
   });
 }
@@ -354,7 +354,7 @@ window.__delTeacher = async (id) => {
   const { error } = await _supabase.from('profiles').delete().eq('id', id);
   await closeDialog();
   if (error) return showError('فشل الحذف', error);
-  toast('تم الحذف ✅', 'success');
+  toast('تم الحذف', 'success');
   await loadAllAdminData();
 };
 
@@ -391,7 +391,7 @@ function bindTeacherCreation() {
 
     Swal2.fire({
       icon: 'success',
-      title: 'تم إنشاء الحساب 🎉',
+      title: 'تم إنشاء الحساب',
       html: `<div style="text-align:right;">
         <p><b>الاسم:</b> ${esc(full_name)}</p>
         <p><b>الإيميل:</b> ${esc(email)}</p>
@@ -418,7 +418,7 @@ function bindTeacherAssignments() {
     if (!p_class_ids.length) return toast('حدد فصلاً واحداً على الأقل', 'warning');
     try {
       await callRpc('set_teacher_classes', { p_teacher, p_subject, p_class_ids });
-      toast(`تم إسناد ${p_class_ids.length} فصل ✅`, 'success');
+      toast(`تم إسناد ${p_class_ids.length} فصل`, 'success');
       await renderAssignments();
     } catch (err) { showError('فشل الإسناد', err); }
   });
@@ -453,7 +453,7 @@ async function renderAssignments() {
     ...a, classIds: cls.data.filter(c => c.teacher_id === a.teacher_id && c.subject_id === a.subject_id).map(c => c.class_id)
   }));
   renderAssignClasses();
-  if (!_assignments.length) { root.innerHTML = emptyState('🔗', 'لا إسنادات بعد'); return; }
+  if (!_assignments.length) { root.innerHTML = emptyState('link', 'لا إسنادات بعد'); return; }
   root.innerHTML = `
     <table class="data-table">
       <thead><tr><th>المدرس</th><th>المادة</th><th>الفصول</th><th>إجراء</th></tr></thead>
@@ -462,7 +462,7 @@ async function renderAssignments() {
           <td>${esc(a.profiles?.full_name || a.profiles?.email || '')}</td>
           <td>${esc(a.subjects?.name || '')}</td>
           <td><div class="chips">${adminState.classes.filter(c => a.classIds.includes(c.id)).map(c => `<span class="chip">${esc(classPath(c))}</span>`).join('')
-            || '<span class="badge badge-warning">⚠️ لم تُحدد فصول — لا يرى المدرس أي طلاب</span>'}</div></td>
+            || `<span class="badge badge-warning">${icon('triangle-exclamation')} لم تُحدد فصول — لا يرى المدرس أي طلاب</span>`}</div></td>
           <td style="white-space:nowrap;">
             <button class="btn btn-sm btn-warning" onclick="window.__editAssign('${a.teacher_id}','${a.subject_id}')">الفصول</button>
             <button class="btn btn-sm btn-danger" onclick="window.__delAssign('${a.teacher_id}','${a.subject_id}')">فك</button>
@@ -481,7 +481,7 @@ window.__delAssign = async (t, s) => {
   if (!ok) return;
   const { error } = await _supabase.from('teacher_subjects').delete().eq('teacher_id', t).eq('subject_id', s);
   if (error) return showError('فشل فك الإسناد', error);
-  toast('تم فك الإسناد ✅', 'success');
+  toast('تم فك الإسناد', 'success');
   renderAssignments();
 };
 
@@ -489,7 +489,7 @@ window.__delAssign = async (t, s) => {
 function renderStudentsList() {
   const root = $('students-list');
   if (!root) return;
-  if (!adminState.students.length) { root.innerHTML = emptyState('👨‍🎓', 'لا طلاب بعد'); return; }
+  if (!adminState.students.length) { root.innerHTML = emptyState('user-graduate', 'لا طلاب بعد'); return; }
   const classMap = Object.fromEntries(adminState.classes.map(c => [String(c.id), c]));
   const q = ($('students-search')?.value || '').trim();
   const list = q
@@ -497,7 +497,7 @@ function renderStudentsList() {
         (s.full_name || '').includes(q) || (classMap[String(s.class_id)]?.name || '').includes(q) || String(s.national_id || '').includes(q) ||
         (s.student_phone || '').includes(q) || (s.guardian_phone || '').includes(q))
     : adminState.students;
-  if (!list.length) { root.innerHTML = emptyState('🔍', 'لا نتائج مطابقة للبحث'); return; }
+  if (!list.length) { root.innerHTML = emptyState('magnifying-glass', 'لا نتائج مطابقة للبحث'); return; }
   root.innerHTML = `
     <table class="data-table">
       <thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>جوال الطالب</th><th>جوال ولي الأمر</th><th>إجراء</th></tr></thead>
@@ -510,7 +510,7 @@ function renderStudentsList() {
             <td>${Phone.html(s.student_phone)}</td>
             <td>${Phone.html(s.guardian_phone)}</td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-sm btn-secondary" onclick="window.__transferStudent('${s.id}')">🔁 نقل</button>
+              <button class="btn btn-sm btn-secondary" onclick="window.__transferStudent('${s.id}')">${icon('right-left')} نقل</button>
               <button class="btn btn-sm btn-warning" onclick="window.__editStudent('${s.id}')">تعديل</button>
               <button class="btn btn-sm btn-danger" onclick="window.__delStudent('${s.id}')">حذف</button>
             </td>
@@ -543,7 +543,7 @@ function bindStudentForm() {
     if (error) return showError('فشل إضافة الطالب', error);
     $('student-name').value = ''; $('student-nid').value = '';
     Object.values(phones).forEach(p => p.clear());
-    toast('تمت إضافة الطالب ✅', 'success');
+    toast('تمت إضافة الطالب', 'success');
     await loadAllAdminData();
   });
 }
@@ -593,15 +593,14 @@ async function loadGradesView() {
 // ============================ EDIT ITEMS ============================
 async function editItem({ table, id, title, fields }) {
   const html = fields.map((f, i) => `
-    <div style="text-align:right; margin-bottom:10px;">
-      <label style="display:block; font-size:12px; font-weight:700; color:#0f5e5c; margin-bottom:4px;">${f.label}</label>
+    <div class="form-group">
+      <label for="swal-f-${i}">${f.label}</label>
       ${f.type === 'select'
-        ? `<select id="swal-f-${i}" class="swal2-input" style="width:100%; margin:0;">
-            ${f.options.map(o => `<option value="${o.value}" ${String(f.value) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}
+        ? `<select id="swal-f-${i}" class="form-control">
+            ${f.options.map(o => `<option value="${o.value}" ${String(f.value) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
           </select>`
-        : `<input id="swal-f-${i}" class="swal2-input" type="${f.type || 'text'}"
-            value="${esc(f.value ?? '')}" ${f.type === 'tel' ? 'dir="ltr"' : ''} min="${f.min ?? ''}" max="${f.max ?? ''}"
-            style="width:100%; margin:0;">`}
+        : `<input id="swal-f-${i}" class="form-control" type="${f.type || 'text'}" placeholder=" "
+            value="${esc(f.value ?? '')}" ${f.type === 'tel' ? 'dir="ltr"' : ''} min="${f.min ?? ''}" max="${f.max ?? ''}">`}
     </div>
   `).join('');
 
@@ -611,7 +610,7 @@ async function editItem({ table, id, title, fields }) {
     html,
     didOpen: () => fields.forEach((f, i) => { if (f.type === 'tel') phones[f.key] = Phone.attach($(`swal-f-${i}`)); }),
     showCancelButton: true,
-    confirmButtonText: '💾 حفظ',
+    confirmButtonText: `${icon('floppy-disk')} حفظ`,
     cancelButtonText: 'إلغاء',
     confirmButtonColor: BRAND,
     cancelButtonColor: '#64748b',
@@ -639,7 +638,7 @@ async function editItem({ table, id, title, fields }) {
     Swal2.fire({ icon: 'error', title: 'فشل', text: error.message, customClass: { popup: 'swal-rtl' } });
     return;
   }
-  toast('تم التعديل ✅', 'success');
+  toast('تم التعديل', 'success');
   await loadAllAdminData();
 }
 
@@ -731,16 +730,16 @@ window.__transferStudent = async (id) => {
   const r = await Swal2.fire({
     title: `نقل ${s.full_name}`,
     html: `<p class="muted" style="margin-top:0;">من: ${esc(current ? classPath(current) : '')}</p>
-      <p class="hint">تنتقل معه درجاته وسجل حضوره، ويظهر في تقارير الفصل الجديد، وتُحفظ حركة النقل في ملفه.</p>`,
-    input: 'select', inputPlaceholder: 'اختر الفصل الجديد',
-    inputOptions: new Map(others.map(c => [String(c.id), classPath(c)])),
-    inputValidator: (v) => (v ? undefined : 'اختر الفصل الجديد'),
-    showCancelButton: true, confirmButtonText: '🔁 نقل', cancelButtonText: 'إلغاء',
+      <p class="hint">تنتقل معه درجاته وسجل حضوره، ويظهر في تقارير الفصل الجديد، وتُحفظ حركة النقل في ملفه.</p>
+      <div class="form-group"><label for="transfer-class">الفصل الجديد</label><select id="transfer-class" class="form-control"></select></div>`,
+    didOpen: () => fillSelect($('transfer-class'), others.map(c => ({ id: c.id, name: classPath(c) })), { placeholder: 'اختر الفصل الجديد' }),
+    preConfirm: () => $('transfer-class').value || (Swal2.showValidationMessage('اختر الفصل الجديد'), false),
+    showCancelButton: true, confirmButtonText: `${icon('right-left')} نقل`, cancelButtonText: 'إلغاء',
     confirmButtonColor: BRAND, customClass: { popup: 'swal-rtl' }
   });
   if (!r.isConfirmed) return;
   const { error } = await _supabase.from('students').update({ class_id: r.value }).eq('id', id);
   if (error) return showError('فشل النقل', error);
-  toast('تم نقل الطالب ✅', 'success');
+  toast('تم نقل الطالب', 'success');
   await loadAllAdminData();
 };

@@ -100,11 +100,11 @@ class AttendanceReports {
     const period = this.period();
     this.report = null;
     $('rep-stats').innerHTML = ''; $('rep-title').textContent = '';
-    if (!picker.classId || !period) { area.innerHTML = emptyState('📈', 'اختر الفصل والفترة لعرض التقرير'); return; }
-    if (!staff && !picker.subjectId) { area.innerHTML = emptyState('📚', 'اختر المادة لعرض التقرير'); return; }
+    if (!picker.classId || !period) { area.innerHTML = emptyState('chart-line', 'اختر الفصل والفترة لعرض التقرير'); return; }
+    if (!staff && !picker.subjectId) { area.innerHTML = emptyState('book', 'اختر المادة لعرض التقرير'); return; }
 
     const token = ++this.token;
-    area.innerHTML = emptyState('⏳', 'جاري تجهيز التقرير...');
+    area.innerHTML = emptyState('spinner', 'جاري تجهيز التقرير...');
     try {
       const [data, settings] = await Promise.all([
         callRpc('get_attendance_report', {
@@ -244,15 +244,15 @@ class AttendanceReports {
     const { period, students, recordedDays } = this.report;
     const area = $('rep-area');
     $('rep-title').textContent = `تقرير الحضور ${period.label} • ${this.report.subject} • ${this.dateRange()}`;
-    if (!students.length) { area.innerHTML = emptyState('🙅', 'لا يوجد طلاب في هذا الفصل'); return; }
-    if (!recordedDays) { area.innerHTML = emptyState('📭', 'لا يوجد رصد حضور في هذه الفترة'); return; }
+    if (!students.length) { area.innerHTML = emptyState('users-slash', 'لا يوجد طلاب في هذا الفصل'); return; }
+    if (!recordedDays) { area.innerHTML = emptyState('inbox', 'لا يوجد رصد حضور في هذه الفترة'); return; }
 
     const s = this.stats();
-    const card = (cls, icon, value, label) =>
-      `<div class="stat ${cls}"><div class="stat-icon">${icon}</div><div><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></div>`;
+    const card = (cls, iconName, value, label) =>
+      `<div class="stat ${cls}"><div class="stat-icon">${icon(iconName)}</div><div><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></div>`;
     $('rep-stats').innerHTML =
-      card('', '🗓️', s.recordedDays, 'أيام مرصودة') + card('is-success', '✅', s.present, 'أيام حضور (كل الطلاب)') +
-      card('is-danger', '❌', s.absent, 'أيام غياب') + card('is-warning', '⏱️', s.late, 'أيام تأخير');
+      card('', 'calendar-days', s.recordedDays, 'أيام مرصودة') + card('is-success', 'circle-check', s.present, 'أيام حضور (كل الطلاب)') +
+      card('is-danger', 'circle-xmark', s.absent, 'أيام غياب') + card('is-warning', 'clock', s.late, 'أيام تأخير');
     area.innerHTML = this.tableHtml({ interactive: true });
   }
 
@@ -299,6 +299,6 @@ class AttendanceReports {
       ],
       widths: [5, 32, ...head.slice(1).map(() => 16)]
     }]);
-    toast('تم التصدير ✅', 'success');
+    toast('تم التصدير', 'success');
   }
 }

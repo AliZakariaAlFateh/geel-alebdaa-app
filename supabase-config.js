@@ -1,6 +1,17 @@
 // supabase-config.js
-const SUPABASE_URL = 'https://jwuovphlsdevbsamwcjv.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_FCNkO48Px-sbdeBYYBf5oA_EOMLfXTM';
+// البيئة تُحدد من عنوان الموقع: على جهازك تعمل قاعدة التطوير دائماً، فلا تلمس التجارب بيانات المدرسة.
+const ENVIRONMENTS = {
+  production: {
+    url: 'https://jwuovphlsdevbsamwcjv.supabase.co',
+    key: 'sb_publishable_FCNkO48Px-sbdeBYYBf5oA_EOMLfXTM'
+  },
+  development: {
+    url: 'http://127.0.0.1:5480',   // npm --prefix dev start — أو ضع هنا رابط ومفتاح مشروع Supabase للتطوير
+    key: 'local-dev'
+  }
+};
+const IS_DEV = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+const { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } = ENVIRONMENTS[IS_DEV ? 'development' : 'production'];
 
 const _supabase = Logger.instrument(supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
 

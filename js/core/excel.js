@@ -34,10 +34,10 @@ function downloadTemplate(filename, headers, sampleRow, notes = null) {
   const sheets = [{ name: 'Template', rows: [headers, sampleRow], widths: headers.map(() => 22) }];
   if (notes) sheets.push({ name: 'تعليمات', rows: notes, widths: [22, 70] });
   saveWorkbook(filename, sheets);
-  toast('تم تحميل القالب ✅', 'success');
+  toast('تم تحميل القالب', 'success');
 }
 
 function downloadIdReference(filename, headers, rows) {
   saveWorkbook(filename, [{ name: 'IDs', rows: [headers, ...rows], widths: headers.map(() => 25) }]);
-  toast('تم تحميل مرجع الأرقام ✅', 'success');
+  toast('تم تحميل مرجع الأرقام', 'success');
 }

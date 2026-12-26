@@ -79,8 +79,8 @@ async function loadCertificates() {
         <td class="num">${g.participation_score ?? '—'}</td>
         <td class="num"><b>${g.total_score ?? '—'}</b></td>
         <td style="white-space:nowrap;">
-          <button class="btn btn-sm" onclick="window.__printOne('${g.id}')">📄 المادة</button>
-          <button class="btn btn-sm btn-secondary" onclick="window.printStudentFullReport('${g.student_id}')">📋 تقرير كامل</button>
+          <button class="btn btn-sm" onclick="window.__printOne('${g.id}')">${icon('file-lines')} المادة</button>
+          <button class="btn btn-sm btn-secondary" onclick="window.printStudentFullReport('${g.student_id}')">${icon('clipboard-list')} تقرير كامل</button>
         </td>
       </tr>`;
   }).join('') + (_currentCerts.length > SHOWN
@@ -141,7 +141,7 @@ function certHtml(grades) {
   return `
     <div class="certificate-card">
 
-      <!-- ⭐⭐ الهيدر: صورتين الخلفية + الشعارات فوقهم -->
+      <!-- الهيدر: صورتين الخلفية + الشعارات فوقهم -->
       <div class="cert-header">
         <!-- الذهبي في الخلف -->
         <img class="bg-gold" src="Images/Image_Header_Certificate.png" alt="">
@@ -155,14 +155,14 @@ function certHtml(grades) {
         </div>
       </div>
 
-      <!-- ⭐⭐ شريط العنوان التركواز -->
+      <!-- شريط العنوان التركواز -->
       <div class="cert-title-bar">
         <span class="title-line-left"></span>
         <h2>إشعار مستوى</h2>
         <span class="title-line-right"></span>
       </div>
 
-      <!-- ⭐⭐ باقي المحتوى -->
+      <!-- باقي المحتوى -->
       <div class="cert-body">
         <p class="cert-intro">
           حرصاً منا على إطلاع أولياء الأمور على المستوى الدراسي لأبنائهم الطلاب،
@@ -231,7 +231,7 @@ function certHtml(grades) {
 
         <div class="cert-footer-block">
           <div class="cert-note">
-            <div class="cert-note-title">📌 تنويه</div>
+            <div class="cert-note-title">${icon('thumbtack')} تنويه</div>
             <div class="cert-note-body">
               هذا الإشعار لتحديد مستوى الابن خلال الفترة الماضية.
               <div style="margin-top:2px;"><strong>التاريخ:</strong> ${fmtHijri(today)}</div>

@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -30,16 +32,16 @@
       <h3>اختيار الفصل</h3>
       <div class="grid-3">
         <div class="form-group"><label for="at-stage">المرحلة</label><select id="at-stage" class="form-control"></select></div>
-        <div class="form-group"><label for="at-grade">الصف</label><select id="at-grade" class="form-control"><option value="">اختر الصف</option></select></div>
-        <div class="form-group"><label for="at-class">الفصل</label><select id="at-class" class="form-control"><option value="">اختر الفصل</option></select></div>
+        <div class="form-group"><label for="at-grade">الصف</label><select id="at-grade" class="form-control"><option value="" data-prompt>اختر الصف</option></select></div>
+        <div class="form-group"><label for="at-class">الفصل</label><select id="at-class" class="form-control"><option value="" data-prompt>اختر الفصل</option></select></div>
         <div class="form-group"><label for="at-subject">المادة</label><select id="at-subject" class="form-control"></select></div>
         <div class="form-group"><label for="at-term">الترم</label><select id="at-term" class="form-control"></select></div>
       </div>
     </section>
 
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="week">🗓️ الأسبوع ورصد الحصص</button>
-      <button class="tab-btn" data-tab="report">📈 تقارير الحضور والغياب</button>
+      <button class="tab-btn active" data-tab="week"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> الأسبوع ورصد الحصص</button>
+      <button class="tab-btn" data-tab="report"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> تقارير الحضور والغياب</button>
     </div>
 
     <!-- ============ Week view ============ -->
@@ -47,16 +49,16 @@
       <section class="card">
         <div class="week-bar">
           <div class="week-nav">
-            <button type="button" class="btn btn-secondary btn-sm" id="wk-prev" title="الأسبوع السابق">→ السابق</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="wk-prev" title="الأسبوع السابق"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> السابق</button>
             <div>
               <div class="week-label" id="wk-label">—</div>
               <div class="week-range" id="wk-range"></div>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="wk-next" title="الأسبوع التالي">التالي ←</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="wk-next" title="الأسبوع التالي">التالي <i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
           </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <select id="wk-select" class="form-control" style="width:auto; min-width:150px;"></select>
-            <button type="button" class="btn btn-ghost btn-sm" id="wk-today">📍 الأسبوع الحالي</button>
+          <div class="toolbar">
+            <div class="form-group"><label for="wk-select">الأسبوع</label><select id="wk-select" class="form-control" style="min-width:150px;"></select></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="wk-today"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> الأسبوع الحالي</button>
           </div>
         </div>
 
@@ -64,13 +66,13 @@
           <span><i style="background:#fff;border:1px dashed #cfd9db"></i>لم تُرصد</span>
           <span><i style="background:#d3f2f0"></i>تم الرصد</span>
           <span><i style="background:#fdecec;border:1px solid #e5484d"></i>بها غياب</span>
-          <span>🔒 مشغولة بمادة أخرى</span>
+          <span><i class="fa-solid fa-lock" aria-hidden="true"></i> مشغولة بمادة أخرى</span>
           <span>اضغط على أي حصة لرصدها أو تعديلها</span>
         </div>
 
         <div style="overflow-x:auto;">
           <div id="week-grid-wrap">
-            <div class="empty-state"><span class="icon">🏫</span>اختر الفصل والترم لعرض جدول الأسبوع</div>
+            <div class="empty-state"><span class="icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span>اختر الفصل والترم لعرض جدول الأسبوع</div>
           </div>
         </div>
       </section>
@@ -83,11 +85,11 @@
             <div class="roll-summary" id="roll-summary"></div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" data-all-status="present">✅ الكل حاضر</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-all-status="absent">❌ الكل غائب</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-all-status="late">⏱️ الكل متأخر</button>
-            <button type="button" class="btn btn-sm btn-danger" id="roll-clear" title="مسح رصد هذه الحصة">🗑️ مسح الرصد</button>
-            <button type="button" class="btn" id="roll-save">💾 حفظ الحصة</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-all-status="present"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> الكل حاضر</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-all-status="absent"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> الكل غائب</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-all-status="late"><i class="fa-solid fa-clock" aria-hidden="true"></i> الكل متأخر</button>
+            <button type="button" class="btn btn-sm btn-danger" id="roll-clear" title="مسح رصد هذه الحصة"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> مسح الرصد</button>
+            <button type="button" class="btn" id="roll-save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الحصة</button>
           </div>
         </div>
         <div class="table-scroll">
@@ -102,8 +104,8 @@
         <div class="card-head">
           <h3 class="card-title">تقارير الحضور والغياب</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn" id="rep-print">🖨️ طباعة / PDF</button>
-            <button type="button" class="btn btn-secondary" id="rep-export">⬇️ Excel</button>
+            <button type="button" class="btn" id="rep-print"><i class="fa-solid fa-print" aria-hidden="true"></i> طباعة / PDF</button>
+            <button type="button" class="btn btn-secondary" id="rep-export"><i class="fa-solid fa-download" aria-hidden="true"></i> Excel</button>
           </div>
         </div>
         <div class="grid-3">
@@ -125,7 +127,7 @@
         <p class="muted" id="rep-title"></p>
         <div class="stats" id="rep-stats"></div>
         <div class="table-scroll">
-          <div id="rep-area"><div class="empty-state"><span class="icon">📈</span>اختر الفصل لعرض التقرير</div></div>
+          <div id="rep-area"><div class="empty-state"><span class="icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>اختر الفصل لعرض التقرير</div></div>
         </div>
       </section>
     </div>

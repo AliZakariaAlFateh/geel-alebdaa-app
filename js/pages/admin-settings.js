@@ -50,7 +50,7 @@ class SettingsPanel {
     await closeDialog();
     if (error) return showError('فشل حفظ الإعدادات', error);
     Phone.defaultCountry = row.default_phone_country;
-    toast('تم الحفظ وتحديث كل الدرجات ✅', 'success');
+    toast('تم الحفظ وتحديث كل الدرجات', 'success');
   }
 
   // ---- نظام بصمة الوجه ----

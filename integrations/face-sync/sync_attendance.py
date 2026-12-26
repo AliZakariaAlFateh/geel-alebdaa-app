@@ -6,6 +6,9 @@
     python sync_attendance.py                 مزامنة اليوم
     python sync_attendance.py 2026-12-24      مزامنة يوم محدد
     python sync_attendance.py --dry-run       عرض ما سيُرسل بدون إرسال
+    python sync_attendance.py --inspect       عرض أسماء الجداول والأعمدة فقط (لتجهيز الاستعلام)
+
+لا يُرسل أي شيء إلا إذا كانت "enabled": true في config.json.
 """
 import argparse
 import datetime as dt
@@ -37,14 +40,36 @@ def setup_logging():
         log.addHandler(handler)
 
 
+def connect(cfg):
+    """اتصال للقراءة فقط بقاعدة نظام البصمة."""
+    if cfg["driver"] == "sqlite":
+        return sqlite3.connect(Path(cfg["connection"]).resolve().as_uri() + "?mode=ro", uri=True)
+    import pyodbc  # SQL Server / MySQL / PostgreSQL / Access عبر ODBC
+    return pyodbc.connect(cfg["connection"], timeout=15, readonly=True)
+
+
+def list_tables(cfg):
+    """{ الجدول: [أعمدته] } — أسماء فقط، بدون قراءة أي بيانات أو صور."""
+    conn = connect(cfg)
+    try:
+        cur = conn.cursor()
+        if cfg["driver"] == "sqlite":
+            cur.execute("SELECT m.name, c.name, c.type FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table'")
+        else:
+            cur.execute("SELECT TABLE_SCHEMA + '.' + TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
+                        "ORDER BY TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION" if "SQL Server" in cfg["connection"] else
+                        "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS ORDER BY TABLE_NAME, ORDINAL_POSITION")
+        tables = {}
+        for table, column, kind in cur.fetchall():
+            tables.setdefault(table, []).append(f"{column} ({kind})")
+        return tables
+    finally:
+        conn.close()
+
+
 def read_rows(cfg, day):
     """ينفذ استعلام الإعدادات. علامة ? = تاريخ اليوم المطلوب."""
-    if cfg["driver"] == "sqlite":
-        path = Path(cfg["connection"]).resolve().as_uri() + "?mode=ro"
-        conn = sqlite3.connect(path, uri=True)
-    else:
-        import pyodbc  # SQL Server / MySQL / PostgreSQL / Access عبر ODBC
-        conn = pyodbc.connect(cfg["connection"], timeout=15, readonly=True)
+    conn = connect(cfg)
     try:
         cur = conn.cursor()
         query = cfg["query"]
@@ -108,10 +133,18 @@ def main():
     parser = argparse.ArgumentParser(description="مزامنة حضور بصمة الوجه")
     parser.add_argument("day", nargs="?", type=dt.date.fromisoformat, default=dt.date.today())
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--inspect", action="store_true")
     parser.add_argument("--config", type=Path, default=HERE / "config.json")
     args = parser.parse_args()
 
     cfg = json.loads(args.config.read_text(encoding="utf-8-sig"))
+    if args.inspect:
+        for table, columns in list_tables(cfg).items():
+            print(f"{table}: {', '.join(columns)}")
+        return
+    if not args.dry_run and cfg.get("enabled") is not True:
+        log.warning('الربط غير مفعّل: لم يُرسل شيء. للتفعيل اجعل "enabled": true في config.json')
+        return
     rows = [r for r in (normalize(row, args.day, cfg) for row in read_rows(cfg, args.day)) if r]
     log.info("يوم %s: تمت قراءة %d سجل", args.day, len(rows))
     if args.dry_run:
