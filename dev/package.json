@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.mjs",
     "reset": "node server.mjs --reset",
-    "build:sql": "node build-sql.mjs"
+    "build:sql": "node build-sql.mjs",
+    "backup": "node backup.mjs"
   },
   "dependencies": { "@electric-sql/pglite": "0.6.4" }
 }

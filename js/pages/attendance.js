@@ -12,6 +12,7 @@ const ROLL_CHECKS = {
   homework1:    { label: 'واجب 1',   icon: 'book-open' },
   homework2:    { label: 'واجب 2',   icon: 'book-bookmark' }
 };
+const notePlaceholder = (status) => (status === 'excused' ? 'اكتب سبب العذر...' : 'سلوك الطالب أثناء الحصة...');
 const canParticipate = (status) => status === 'present' || status === 'late';
 
 class AttendancePage {
@@ -80,6 +81,8 @@ class AttendancePage {
     $('roll-area').addEventListener('change', (e) => this.onRollChange(e));
     $('roll-area').addEventListener('input', () => { this.dirty = true; });
     StudentCard.bind($('roll-area'), () => this.picker.subjectId);
+    $('roll-export').innerHTML = exportButtons();
+    bindExport($('roll-export'), () => this.rollTable());
     window.addEventListener('beforeunload', (e) => { if (this.dirty) e.preventDefault(); });
   }
 
@@ -93,7 +96,10 @@ class AttendancePage {
   }
 
   setTerm() {
-    this.weeks = termWeeks(this.term);
+    // الأسابيع القادمة لا تُفتح للرصد: القائمة تنتهي بالأسبوع الحالي
+    const all = termWeeks(this.term), today = todayISO();
+    this.weeks = all.filter(w => w.from <= today);
+    this.weekCount = all.length;
     this.weekIdx = currentWeekIndex(this.weeks);
     $('wk-select').innerHTML = this.weeks.map((w, i) =>
       `<option value="${i}">الأسبوع ${w.index} — ${fmtShort(w.days[0])}</option>`).join('');
@@ -111,7 +117,7 @@ class AttendancePage {
 
   renderWeekBar() {
     const w = this.weeks[this.weekIdx];
-    $('wk-label').textContent = w ? `الأسبوع ${w.index} من ${this.weeks.length}` : '—';
+    $('wk-label').textContent = w ? `الأسبوع ${w.index} من ${this.weekCount}` : '—';
     $('wk-range').textContent = w
       ? `${fmtShort(w.days[0])} – ${fmtShort(w.days[4])} • ${fmtHijriShort(w.days[0])} – ${fmtHijri(w.days[4])}` : '';
     $('wk-select').value = String(this.weekIdx);
@@ -119,10 +125,26 @@ class AttendancePage {
     $('wk-next').disabled = this.weekIdx >= this.weeks.length - 1;
   }
 
+  /** الجمعة والسبت: لا حصص اليوم، والمتاح هو تعديل ما مضى */
+  renderDayHint() {
+    const now = new Date();
+    const isWeekend = !SCHOOL_DAYS.includes(now.getDay());
+    $('wk-hint').hidden = !isWeekend || !this.weeks.length;
+    if (!isWeekend) return;
+    const sunday = addDays(now, 7 - now.getDay());
+    const next = toISO(sunday) <= this.term?.end_date ? ` رصد الأسبوع القادم يفتح يوم الأحد ${fmtShort(sunday)}.` : '';
+    $('wk-hint').innerHTML = `${icon('circle-info')} اليوم ${DAY_NAMES[now.getDay()]} إجازة ولا يوجد رصد.${next} المعروض أسبوع سابق ويمكنك تعديله.`;
+  }
+
   async loadWeek() {
     const wrap = $('week-grid-wrap');
     const w = this.weeks[this.weekIdx];
     this.renderWeekBar();
+    this.renderDayHint();
+    if (this.weekCount && !w) {
+      wrap.innerHTML = emptyState('calendar-days', `${esc(this.term.name)} لم يبدأ بعد — يفتح الرصد يوم ${fmtBoth(parseISO(this.term.start_date))}`);
+      return;
+    }
     if (!w) { wrap.innerHTML = emptyState('calendar-days', 'لا يوجد ترم محدد — أضف الترمات من تبويب «الترمات والحصص» في لوحة التحكم'); return; }
     if (!this.picker.classId) { wrap.innerHTML = emptyState('school', 'اختر الفصل لعرض جدول الأسبوع'); return; }
 
@@ -250,7 +272,7 @@ class AttendancePage {
       ${Object.entries(ROLL_CHECKS).map(([k, c]) => `<td class="num">
         <input type="checkbox" class="chk" data-check="${k}" aria-label="${c.label} — ${esc(s.full_name)}" ${s[k] ? 'checked' : ''}
           ${k === 'participated' && !canParticipate(status) ? 'disabled' : ''}></td>`).join('')}
-      <td><input type="text" class="form-control input-sm roll-note" maxlength="500" value="${esc(s.note || '')}" placeholder="سلوك الطالب أثناء الحصة..."></td>
+      <td><input type="text" class="form-control input-sm roll-note" maxlength="500" value="${esc(s.note || '')}" placeholder="${notePlaceholder(status)}"></td>
     </tr>`;
   }
 
@@ -263,6 +285,7 @@ class AttendancePage {
     const part = tr.querySelector('[data-check="participated"]');
     part.disabled = !canParticipate(status);
     if (part.disabled) part.checked = false;
+    tr.querySelector('.roll-note').placeholder = notePlaceholder(status);
     tr.classList.toggle('row-absent', status === 'absent');
   }
 
@@ -304,6 +327,24 @@ class AttendancePage {
       all.checked = eligible > 0 && checked(k) >= eligible;
       all.indeterminate = !all.checked && checked(k) > 0;
     });
+  }
+
+  /** الحصة المفتوحة كما تظهر على الشاشة، للتصدير */
+  rollTable() {
+    const { date, period } = this.slot;
+    const checks = Object.entries(ROLL_CHECKS);
+    return {
+      title: `رصد الحصة ${period} - ${this.picker.className} - ${date}`,
+      meta: [['الفصل', this.picker.className], ['المادة', this.picker.subject?.name || 'بدون مادة'],
+        ['التاريخ', `${DAY_NAMES[parseISO(date).getDay()]} ${fmtBoth(parseISO(date))}`], ['الحصة', period],
+        ...(this.dirty ? [['تنبيه', 'تعديلات لم تُحفظ بعد']] : [])],
+      head: ['الطالب', 'الحالة', ...checks.map(([, c]) => c.label), 'ملاحظات'],
+      rows: this.rows().map(tr => [
+        tr.querySelector('[data-student]').textContent, ATT_STATUS[AttendancePage.statusOf(tr)].label,
+        ...checks.map(([k]) => (tr.querySelector(`[data-check="${k}"]`).checked ? 'نعم' : 'لا')),
+        tr.querySelector('.roll-note').value.trim()
+      ])
+    };
   }
 
   async saveRoll() {

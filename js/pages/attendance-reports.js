@@ -30,7 +30,7 @@ class AttendanceReports {
     $('rep-print').onclick = () => this.print();
     $('rep-export').onclick = () => this.exportExcel();
     ['rep-print', 'rep-export'].forEach(id => { $(id).hidden = !can('export'); });
-    StudentCard.bind($('rep-area'), () => page.picker.subjectId);
+    StudentCard.bind($('rep-area'), () => page.picker.subjectId, () => this.cardRange());
     this.showControls();
   }
 
@@ -214,6 +214,12 @@ class AttendanceReports {
     };
   }
 
+  /** ملف الطالب يفتح على نفس فترة التقرير */
+  cardRange() {
+    const { from, to } = this.report.period;
+    return { label: 'فترة التقرير', from, to };
+  }
+
   dateRange() {
     const { from, to } = this.report.period;
     const a = parseISO(from), b = parseISO(to);
@@ -230,7 +236,7 @@ class AttendanceReports {
     };
     return `<table class="data-table report-table">
       <thead><tr><th>#</th>${head.map((h, i) => `<th class="${i ? 'num' : ''}">${esc(h.text)}${h.sub ? `<small>${esc(h.sub)}</small>` : ''}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td>${r.map(cell).join('')}</tr>`).join('')}</tbody>
+      <tbody>${rows.map((r, i) => `<tr${interactive ? ` class="row-link" data-student="${r[0].id}"` : ''}><td>${i + 1}</td>${r.map(cell).join('')}</tr>`).join('')}</tbody>
     </table>`;
   }
 

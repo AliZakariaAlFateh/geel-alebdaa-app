@@ -652,6 +652,7 @@ tr.row-absent td { background: #fff7f7; }
 .note-list { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; }
 .note-list li { border-bottom: 1px solid var(--border); padding: 7px 2px; font-size: 14px; }
 .note-list small { color: var(--muted); }
+.row-link { cursor: pointer; }
 .stars-text { color: var(--gold); font-size: 13px; }
 .stars-text .is-off { color: #d5dcde; }
 

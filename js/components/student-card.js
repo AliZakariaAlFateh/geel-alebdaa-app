@@ -1,14 +1,15 @@
 // student-card.js — نافذة ملف الطالب السريع: الحضور، المشاركات، الواجبات، الملاحظات، التقييمات
 
 const StudentCard = {
-  /** subjectId فارغ = كل المواد (للإدارة فقط) */
-  async open(studentId, subjectId = null) {
+  /** subjectId فارغ = كل المواد (للإدارة فقط). range = فترة تُعرض أولاً { label, from, to } */
+  async open(studentId, subjectId = null, range = null) {
     try {
       StudentCard.terms ||= await fetchTerms();
     } catch (e) { return showError('تعذّر فتح ملف الطالب', e); }
 
     const now = currentTerm(StudentCard.terms);
     const ranges = [
+      ...(range ? [range] : []),
       { label: 'منذ بداية الدراسة', from: StudentCard.terms[0]?.start_date, to: todayISO() },
       ...(now ? [{ label: now.name, from: now.start_date, to: now.end_date }] : [])
     ];
@@ -25,11 +26,14 @@ const StudentCard = {
           const body = popup.querySelector('#student-card-body');
           body.innerHTML = emptyState('spinner', 'جاري التحميل...');
           try {
-            const s = await callRpc('get_student_summary', {
-              p_student_id: studentId, p_subject_id: subjectId || null, p_from: ranges[i].from, p_to: ranges[i].to
-            });
+            const { from, to } = ranges[i];
+            const [s, absences] = await Promise.all([
+              callRpc('get_student_summary', { p_student_id: studentId, p_subject_id: subjectId || null, p_from: from, p_to: to }),
+              StudentCard.absences(studentId, subjectId, from, to)
+            ]);
+            if (!popup.querySelectorAll('[data-range]')[i].classList.contains('active')) return;   // اختار فترة أخرى أثناء التحميل
             Swal2.getTitle().textContent = s.name;
-            body.innerHTML = StudentCard.html(s);
+            body.innerHTML = StudentCard.html(s, absences);
           } catch (e) { body.innerHTML = errorHint(e); }
         };
         popup.querySelectorAll('[data-range]').forEach((b, i) => { b.onclick = () => show(i); });
@@ -38,7 +42,35 @@ const StudentCard = {
     });
   },
 
-  html(s) {
+  ABSENCE_LIMIT: 60,
+
+  /** كل حصة لم يكن الطالب فيها "حاضر" مع سببها، الأحدث أولاً */
+  async absences(studentId, subjectId, from, to) {
+    let q = _supabase.from('attendance').select('att_date, period_no, status, note, subjects(name)')
+      .eq('student_id', studentId).neq('status', 'present');
+    if (subjectId) q = q.eq('subject_id', subjectId);
+    if (from) q = q.gte('att_date', from);
+    if (to) q = q.lte('att_date', to);
+    const { data, error } = await q.order('att_date', { ascending: false }).order('period_no').limit(StudentCard.ABSENCE_LIMIT);
+    if (error) throw error;
+    return data;
+  },
+
+  absenceHtml(a, date) {
+    const st = StudentCard.STATUS[a.status];
+    const reason = a.note ? `${a.status === 'excused' ? '<b>العذر:</b> ' : ''}${esc(a.note)}`
+      : a.status === 'excused' ? '<span class="muted">لم يُكتب سبب العذر</span>' : '';
+    return `<li><div><span class="badge badge-${st.badge}">${st.label}</span> ${reason}</div>
+      <small>${DAY_NAMES[parseISO(a.att_date).getDay()]} ${date(a.att_date)} • الحصة ${a.period_no} • ${esc(a.subjects?.name || 'بدون مادة')}</small></li>`;
+  },
+
+  STATUS: {
+    absent:  { label: 'غائب', badge: 'danger' },
+    late:    { label: 'متأخر', badge: 'warning' },
+    excused: { label: 'بعذر', badge: 'info' }
+  },
+
+  html(s, absences) {
     const tile = (value, label, cls = '') => `<div class="mini-stat ${cls}"><b>${value}</b><span>${label}</span></div>`;
     const date = (iso) => `${fmtHijriShort(parseISO(iso))} — ${fmtShort(parseISO(iso))}`;
     const section = (title, items, empty) => `
@@ -62,6 +94,8 @@ const StudentCard = {
         ${tile(s.homework1, 'واجب 1')}
         ${tile(s.homework2, 'واجب 2')}
       </div>
+      ${section(icon('calendar-xmark') + ' الغياب والتأخير والأعذار', absences.map(a => StudentCard.absenceHtml(a, date)), 'لا يوجد غياب أو تأخير في هذه الفترة.')}
+      ${absences.length === StudentCard.ABSENCE_LIMIT ? `<p class="muted">المعروض آخر ${StudentCard.ABSENCE_LIMIT} حصة فقط.</p>` : ''}
       ${section(icon('note-sticky') + ' آخر الملاحظات', notes, 'لا توجد ملاحظات مسجلة.')}
       ${section(icon('star') + ' التقييمات الأسبوعية', evals, 'لا توجد تقييمات بعد.')}
       ${s.transfers.length ? section(icon('right-left') + ' حركة النقل', s.transfers.map(t =>
@@ -71,11 +105,11 @@ const StudentCard = {
   /** اسم الطالب كزر يفتح ملفه */
   link(id, name) { return `<button type="button" class="link-btn" data-student="${id}" title="عرض ملف الطالب">${esc(name)}</button>`; },
 
-  /** يفعّل كل أزرار الأسماء داخل عنصر */
-  bind(root, getSubjectId) {
+  /** يفعّل كل ما يحمل data-student (اسم أو صف كامل) داخل عنصر */
+  bind(root, getSubjectId, getRange = () => null) {
     root.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-student]');
-      if (btn) StudentCard.open(btn.dataset.student, getSubjectId());
+      if (btn) StudentCard.open(btn.dataset.student, getSubjectId(), getRange());
     });
   }
 };
