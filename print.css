@@ -1,6 +1,11 @@
 /* print.css — الطباعة لكل الصفحات. المحتوى يوضع في #print-area بواسطة safePrint() */
 
-#print-area { display: none; }
+/* المستندات الرسمية بألوان المدرسة دائماً مهما كان ثيم المستخدم */
+#print-area {
+  --primary: #1ea8a4; --primary-600: #17918e; --primary-700: #127572; --primary-800: #0f5e5c; --primary-dark: #0f5e5c;
+  --primary-50: #eefaf9; --primary-100: #d3f2f0; --primary-200: #a8e4e1; --gold: #c9a227; --gold-50: #fbf6e6;
+  display: none;
+}
 
 /* القياس خارج الشاشة قبل الطباعة (لضبط الشهادة على صفحة واحدة) */
 #print-area.is-measuring {

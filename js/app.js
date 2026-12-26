@@ -2,6 +2,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const pages = {
     login:        () => initLoginPage(),
+    developer:    () => new DeveloperPage().init(),
     admin:        () => initAdminPage(),
     dashboard:    () => new GradebookPage().init(),
     attendance:   () => new AttendancePage().init(),

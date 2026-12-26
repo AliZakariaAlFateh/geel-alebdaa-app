@@ -25,10 +25,10 @@ class AttendancePage {
   }
 
   async init() {
-    if (!await requireAuth()) return;
-    this.profile = await getCurrentProfile();
-    if (!this.profile) { window.location.href = 'login.html'; return; }
-    setupShell(this.profile);
+    this.profile = await openPage();
+    if (!this.profile) return;
+    // من يملك صلاحية واحدة فقط (الرصد أو التقارير) يرى تبويبها وحده
+    if (!can('reports')) document.querySelector('[data-tab=report]').hidden = true;
     this.staff = isStaff(this.profile);
 
     this.picker = new ClassPicker({
@@ -52,6 +52,10 @@ class AttendancePage {
     this.reports = new AttendanceReports(this);
     this.bind();
     this.setTerm();
+    if (!can('attendance')) {
+      document.querySelector('[data-tab=week]').hidden = true;
+      document.querySelector('[data-tab=report]').click();
+    }
   }
 
   bind() {

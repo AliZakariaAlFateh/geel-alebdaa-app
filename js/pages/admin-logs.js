@@ -1,10 +1,24 @@
-// admin-logs.js — عرض سجل الأخطاء (المدير فقط)
+// admin-logs.js — عرض سجل الأخطاء (للمطوّر فقط)
 
 class ErrorLogPanel {
   static LIMIT = 500;
 
   constructor() {
     this.rows = [];
+    this.table = new DataTable('log-list', {
+      name: 'logs', title: 'سجل الأخطاء', search: 'بحث في السجل', empty: ['circle-check', 'لا توجد أخطاء مسجلة'],
+      rowClass: r => (r.resolved ? 'is-resolved' : ''),
+      columns: [
+        { label: 'الوقت', value: r => ErrorLogPanel.when(r.occurred_at) },
+        { label: 'النوع', value: r => r.exception_type,
+          html: r => `<span class="badge badge-${r.severity === 'error' ? 'danger' : 'warning'}">${esc(r.exception_type)}</span>` },
+        { label: 'الرسالة', value: r => r.message, html: r => `<div class="cell-clip" title="${esc(r.message)}">${esc(r.message)}</div>` },
+        { label: 'الملف', value: ErrorLogPanel.place, html: r => `<bdi dir="ltr"><code>${esc(ErrorLogPanel.place(r))}</code></bdi>` },
+        { label: 'الكلاس والدالة', value: ErrorLogPanel.method, html: r => `<bdi dir="ltr"><code>${esc(ErrorLogPanel.method(r))}</code></bdi>` },
+        { label: 'المستخدم', value: r => [r.user_name, ROLE_LABELS[r.user_role]].filter(Boolean).join(' — ') }
+      ],
+      actions: r => `<button type="button" class="btn btn-sm btn-secondary" data-log="${r.id}">${icon('eye')} التفاصيل</button>`
+    });
     ['log-severity', 'log-status'].forEach(id => { $(id).onchange = () => this.load(); });
     $('log-refresh').onclick = () => this.load();
     $('log-download').onclick = () => this.download();
@@ -20,29 +34,14 @@ class ErrorLogPanel {
   static method(r) { return [r.class_name, r.function_name].filter(Boolean).join('.') || '—'; }
 
   async load() {
-    const root = $('log-list');
-    root.innerHTML = emptyState('spinner', 'جاري التحميل...');
+    this.table.message(emptyState('spinner', 'جاري التحميل...'));
     let q = _supabase.from('error_logs').select('*').order('occurred_at', { ascending: false }).limit(ErrorLogPanel.LIMIT);
     if ($('log-severity').value) q = q.eq('severity', $('log-severity').value);
     if ($('log-status').value) q = q.eq('resolved', $('log-status').value === 'resolved');
     const { data, error } = await q;
-    if (error) { root.innerHTML = errorHint(error); return; }
+    if (error) return this.table.message(errorHint(error));
     this.rows = data;
-    if (!data.length) { root.innerHTML = emptyState('circle-check', 'لا توجد أخطاء مسجلة'); return; }
-    root.innerHTML = `
-      <table class="data-table">
-        <thead><tr><th>الوقت</th><th>النوع</th><th>الرسالة</th><th>الملف / الكلاس والدالة</th><th>المستخدم</th><th></th></tr></thead>
-        <tbody>${data.map(r => `
-          <tr class="${r.resolved ? 'is-resolved' : ''}">
-            <td>${ErrorLogPanel.when(r.occurred_at)}</td>
-            <td><span class="badge badge-${r.severity === 'error' ? 'danger' : 'warning'}">${esc(r.exception_type)}</span></td>
-            <td class="cell-clip" title="${esc(r.message)}">${esc(r.message)}</td>
-            <td><bdi dir="ltr"><code>${esc(ErrorLogPanel.place(r))}</code></bdi><br>
-              <bdi dir="ltr"><code>${esc(ErrorLogPanel.method(r))}</code></bdi></td>
-            <td>${esc(r.user_name || '')} <small class="muted">${esc(ROLE_LABELS[r.user_role] || '')}</small></td>
-            <td><button type="button" class="btn btn-sm btn-secondary" data-log="${r.id}">تفاصيل</button></td>
-          </tr>`).join('')}</tbody>
-      </table>`;
+    this.table.setRows(data);
   }
 
   async details(r) {

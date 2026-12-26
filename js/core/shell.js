@@ -1,12 +1,4 @@
-// shell.js — الهيدر الموحد لكل الصفحات: التاريخ، القائمة حسب الصلاحية، بيانات المستخدم
-
-const NAV_ITEMS = [
-  { page: 'dashboard',    href: 'dashboard.html',   icon: 'pen-to-square', label: 'الدرجات' },
-  { page: 'attendance',   href: 'attendance.html',  icon: 'calendar-days', label: 'الحضور والغياب' },
-  { page: 'evaluations',  href: 'evaluations.html', icon: 'star', label: 'التقييم الأسبوعي' },
-  { page: 'admin',        href: 'admin.html',       icon: 'gear', label: 'لوحة التحكم', roles: ['admin', 'employee'] },
-  { page: 'certificates', href: 'index.html',       icon: 'graduation-cap', label: 'الشهادات',    roles: ['admin'] }
-];
+// shell.js — الهيدر الموحد لكل الصفحات: التاريخ، قائمة الصفحات المتاحة، بيانات المستخدم
 
 function renderShell() {
   const root = $('app-shell');
@@ -15,7 +7,7 @@ function renderShell() {
   root.innerHTML = `
     <header class="app-header">
       <div class="app-header-inner">
-        <a class="brand" href="dashboard.html">
+        <a class="brand" href="#" id="brand-link">
           <img class="brand-logo" src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
           <span class="brand-text"><strong>مدارس جيل الإبداع</strong><small>منصة الدرجات والحضور</small></span>
         </a>
@@ -28,10 +20,12 @@ function renderShell() {
         </div>
       </div>
       <div class="date-bar">
-        ${IS_DEV ? `<b class="env-badge">${icon('flask')} بيئة التطوير — بيانات تجريبية</b>` : ''}
+        ${IS_DEV ? `<b class="env-badge">${icon('flask')} بيئة التطوير — بيانات تجريبية</b>`
+          : IS_LOCAL ? `<b class="env-badge is-live">${icon('triangle-exclamation')} متصل ببيانات المدرسة الحقيقية</b>` : ''}
         <strong>${DAY_NAMES[now.getDay()]}</strong>
         <span>${fmtHijri(now)}</span>
         <span>${fmtGregorian(now)}</span>
+        ${Theme.picker()}
       </div>
     </header>`;
   root.querySelector('.btn-logout').onclick = () => logout();
@@ -39,14 +33,13 @@ function renderShell() {
 }
 
 function setupShell(profile) {
-  const page = document.body.dataset.page;
   const name = (profile.full_name || profile.email || '').trim();
+  $('brand-link').href = Access.home()?.href || '#';
   $('user-name').textContent = name;
   $('role-badge').textContent = ROLE_LABELS[profile.role] || profile.role || '';
   $('user-avatar').textContent = name ? name.charAt(0) : '؟';
-  document.querySelector('.app-nav').innerHTML = NAV_ITEMS
-    .filter(i => !i.roles || i.roles.includes(profile.role))
-    .map(i => `<a href="${i.href}" class="${i.page === page ? 'active' : ''}">${icon(i.icon)} ${i.label}</a>`).join('');
+  document.querySelector('.app-nav').innerHTML = Access.pages()
+    .map(p => `<a href="${p.href}" class="${p.page === document.body.dataset.page ? 'active' : ''}">${icon(p.icon)} ${p.label}</a>`).join('');
 }
 
 renderShell();

@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1ea8a4">
+  <meta name="theme-color" content="#0a6b45">
+  <script src="js/core/theme.js"></script>
   <title>إدخال الدرجات — مدارس جيل الإبداع</title>
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,6 +17,7 @@
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body data-page="dashboard">
   <div id="app-shell"></div>
@@ -47,6 +49,7 @@
       <div class="card-head">
         <h3 class="card-title">قائمة الطلاب</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="gb-export" class="dt-export"></span>
           <button id="print-btn" class="btn btn-secondary"><i class="fa-solid fa-print" aria-hidden="true"></i> طباعة كل شهادات الفصل</button>
           <button id="auto-fill-btn" class="btn btn-secondary"><i class="fa-solid fa-calculator" aria-hidden="true"></i> احتساب الغياب والمشاركة تلقائياً</button>
           <button id="save-all-btn" class="btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الكل</button>
@@ -83,10 +86,15 @@
   <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
   <script src="js/core/ui.js"></script>
+  <script src="js/core/access.js"></script>
+  <script src="js/core/search-select.js"></script>
   <script src="js/core/dates.js"></script>
+  <script src="js/core/excel.js"></script>
+  <script src="js/core/export.js"></script>
   <script src="js/core/shell.js"></script>
   <script src="js/components/class-picker.js"></script>
   <script src="js/components/student-card.js"></script>
+  <script src="js/components/data-table.js"></script>
   <script src="js/pages/certificates.js"></script>
   <script src="js/pages/gradebook.js"></script>
   <script src="js/app.js"></script>

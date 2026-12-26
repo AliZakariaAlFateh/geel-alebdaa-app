@@ -46,7 +46,16 @@ export async function createUser(db, { email, password, data = {} }) {
   return rows[0];
 }
 
+/** حساب المطوّر للقاعدة المحلية: يُنشأ أيضاً في القواعد القديمة عند ترقيتها */
+export async function ensureDeveloper(db, password) {
+  const { rows } = await db.query(`select 1 from public.profiles where role::text = 'developer'`);
+  if (rows.length) return;
+  await createUser(db, { email: 'developer@dev.test', password, data: { full_name: 'المطوّر' } });
+  await db.query(`select public.make_developer('developer@dev.test')`);
+}
+
 export async function seed(db, password) {
+  await ensureDeveloper(db, password);
   for (const name of ['admin', 'employee', 'teacher1', 'teacher2']) {
     await createUser(db, { email: `${name}@dev.test`, password });
   }

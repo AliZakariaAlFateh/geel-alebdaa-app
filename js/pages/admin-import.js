@@ -1,11 +1,12 @@
 // admin-import.js — استيراد البيانات من Excel مع المعاينة والتعديل قبل الحفظ
 // ============================ IMPORT PREVIEW ============================
+const IMPORT_PHONES = { students: ['student_phone', 'guardian_phone'], teachers: ['phone'] };   // أعمدة الجوال لكل نوع
 let _importPreview = { type: null, rows: [] };
 
 function openImportPreview(type, rows) {
   _importPreview.type = type;
   _importPreview.rows = rows.map(r => ({ data: { ...r } }));
-  if (type === 'students') _importPreview.rows.forEach(r => { r.data.phone_country = Phone.toCountry(r.data.phone_country); });
+  if (IMPORT_PHONES[type]) _importPreview.rows.forEach(r => { r.data.phone_country = Phone.toCountry(r.data.phone_country); });
   renderImportPreview();
   const modal = $('import-modal');
   if (modal) modal.style.display = 'flex';
@@ -20,12 +21,16 @@ window.closeImportModal = closeImportModal;
 
 const IMPORT_LABELS = {
   stages: 'المراحل', grades: 'الصفوف', classes: 'الفصول',
-  subjects: 'المواد', teachers: 'المدرسين', students: 'الطلاب'
+  subjects: 'المواد', teachers: 'الموظفين والمدرسين', students: 'الطلاب'
 };
 const IMPORT_ENTITY = {
   stages: 'مرحلة', grades: 'صف', classes: 'فصل',
-  subjects: 'مادة', teachers: 'مدرس', students: 'طالب'
+  subjects: 'مادة', teachers: 'حساب', students: 'طالب'
 };
+
+const importCountryColumn = () => ({ key: 'phone_country', label: 'دولة الجوال', type: 'select-fixed',
+  options: Phone.commonCountries.concat(Phone.commonCountries.includes(Phone.defaultCountry) ? [] : Phone.defaultCountry)
+    .map(c => ({ value: c, label: Phone.countryName(c) })) });
 
 function getImportColumns(type) {
   switch (type) {
@@ -67,7 +72,9 @@ function getImportColumns(type) {
             { value: 'teacher', label: 'مدرس' },
             { value: 'employee', label: 'موظف' },
             { value: 'admin', label: 'مدير' }
-          ]}
+          ]},
+        importCountryColumn(),
+        { key: 'phone', label: 'الجوال', type: 'phone' }
       ];
     case 'students':
       return [
@@ -79,9 +86,7 @@ function getImportColumns(type) {
             return `${s ? s.name + ' / ' : ''}${g ? g.name + ' / ' : ''}${c.name} (#${c.id})`;
           }},
         { key: 'national_id', label: 'رقم الهوية', type: 'text' },
-        { key: 'phone_country', label: 'دولة الجوال', type: 'select-fixed',
-          options: Phone.commonCountries.concat(Phone.commonCountries.includes(Phone.defaultCountry) ? [] : Phone.defaultCountry)
-            .map(c => ({ value: c, label: Phone.countryName(c) })) },
+        importCountryColumn(),
         { key: 'student_phone', label: 'جوال الطالب', type: 'phone' },
         { key: 'guardian_phone', label: 'جوال ولي الأمر', type: 'phone' }
       ];
@@ -114,7 +119,8 @@ function renderImportRow(type, row, i, cols) {
     }
     if (col.type === 'phone') {
       const bad = !Phone.parse(val, row.data.phone_country).ok;
-      return `<td><input type="tel" dir="ltr" class="form-control input-sm ${bad ? 'input-error' : ''}" data-row="${i}" data-key="${col.key}" value="${esc(val)}"></td>`;
+      return `<td><input type="tel" dir="ltr" class="form-control input-sm ${bad ? 'input-error' : ''}" data-row="${i}" data-key="${col.key}" value="${esc(val)}"
+        placeholder="${esc(Phone.guide(row.data.phone_country).example)}"></td>`;
     }
     if (col.type === 'number') {
       return `<td><input type="number" class="form-control input-sm" data-row="${i}" data-key="${col.key}" value="${esc(val)}"></td>`;
@@ -149,13 +155,14 @@ window.__removeImportRow = (i) => {
   renderImportPreview();
 };
 
-const PHONE_KEYS = ['student_phone', 'guardian_phone'];
-
 /** يلوّن أرقام الصف الخاطئة حسب الدولة المختارة */
 function markRowPhones(rowIdx) {
   const { data } = _importPreview.rows[rowIdx];
-  PHONE_KEYS.forEach(k => document.querySelector(`#import-modal-tbody [data-row="${rowIdx}"][data-key="${k}"]`)
-    .classList.toggle('input-error', !Phone.parse(data[k], data.phone_country).ok));
+  IMPORT_PHONES[_importPreview.type].forEach(k => {
+    const input = document.querySelector(`#import-modal-tbody [data-row="${rowIdx}"][data-key="${k}"]`);
+    input.classList.toggle('input-error', !Phone.parse(data[k], data.phone_country).ok);
+    input.placeholder = Phone.guide(data.phone_country).example;
+  });
 }
 
 function bindPreviewEvents() {
@@ -164,7 +171,7 @@ function bindPreviewEvents() {
       const rowIdx = parseInt(e.target.dataset.row);
       const key = e.target.dataset.key;
       _importPreview.rows[rowIdx].data[key] = e.target.value;
-      if (PHONE_KEYS.includes(key)) markRowPhones(rowIdx);
+      if (IMPORT_PHONES[_importPreview.type]?.includes(key)) markRowPhones(rowIdx);
     });
     el.addEventListener('change', (e) => {
       const rowIdx = parseInt(e.target.dataset.row);
@@ -182,8 +189,8 @@ async function confirmImport() {
   const type = _importPreview.type;
   const rows = _importPreview.rows.map(r => r.data);
   if (!rows.length) return toast('لا توجد صفوف للحفظ', 'warning');
-  if (type === 'students') {
-    const bad = rows.filter(r => PHONE_KEYS.some(k => !Phone.parse(r[k], r.phone_country).ok)).length;
+  if (IMPORT_PHONES[type]) {
+    const bad = rows.filter(r => IMPORT_PHONES[type].some(k => !Phone.parse(r[k], r.phone_country).ok)).length;
     if (bad) {
       document.querySelector('#import-modal-tbody .input-error')?.scrollIntoView({ block: 'center' });
       return toast(`${bad} صف به رقم جوال غير صحيح — صحّح الخانات الحمراء أو امسحها`, 'warning', 5000);
@@ -302,7 +309,7 @@ async function importTeachers(rows) {
     if (!['admin','employee','teacher'].includes(role)) { errors.push(`صف ${i + 1}: دور غير صحيح`); skipped++; continue; }
 
     try {
-      await createAccount({ full_name, email, password, role });
+      await createAccount({ full_name, email, password, role, phone: Phone.parse(r.phone, r.phone_country).e164 });
     } catch (err) {
       Logger.capture(err);
       errors.push(`صف ${i + 1}: ${err.message}`); skipped++; continue;
@@ -315,7 +322,6 @@ async function importTeachers(rows) {
 
 async function importStudents(rows) {
   const validClassIds = new Set(adminState.classes.map(c => String(c.id)));
-  const prof = await getCurrentProfile();
   const toInsert = []; const errors = [];
   rows.forEach((r, i) => {
     const full_name = String(r.full_name || '').trim();
@@ -327,8 +333,8 @@ async function importStudents(rows) {
       full_name,
       class_id: parseInt(class_id),
       national_id: String(r.national_id || '').trim() || null,
-      ...Object.fromEntries(PHONE_KEYS.map(k => [k, Phone.parse(r[k], r.phone_country).e164])),
-      created_by: prof?.id
+      ...Object.fromEntries(IMPORT_PHONES.students.map(k => [k, Phone.parse(r[k], r.phone_country).e164])),
+      created_by: Access.profile.id
     });
   });
   if (!toInsert.length) return { inserted: 0, skipped: rows.length, errors };
@@ -407,8 +413,17 @@ function bindExcelImports() {
   });
 
   $('teachers-template-btn')?.addEventListener('click', () => {
-    downloadTemplate('قالب_المدرسين.xlsx', ['full_name', 'email', 'password', 'role'],
-      ['أ. محمد أحمد', 'mohammed@school.com', 'Teacher@123', 'teacher']);
+    downloadTemplate('قالب_المدرسين.xlsx', ['full_name', 'email', 'password', 'role', 'phone_country', 'phone'],
+      ['أ. محمد أحمد', 'mohammed@school.com', 'Teacher@123', 'teacher', Phone.defaultCountry.toUpperCase(), '0501234567'],
+      [
+        ['العمود', 'الشرح'],
+        ['full_name', 'الاسم الكامل (مطلوب)'],
+        ['email', 'البريد الإلكتروني لتسجيل الدخول (مطلوب)'],
+        ['password', 'كلمة المرور المؤقتة'],
+        ['role', 'teacher = مدرس، employee = موظف، admin = مدير'],
+        ['phone_country', `كود دولة الجوال (اختياري — الافتراضي ${Phone.countryName(Phone.defaultCountry)})`],
+        ['phone', 'رقم الجوال (اختياري) — محلي 0501234567 أو دولي +966501234567']
+      ]);
   });
   $('teachers-import-btn')?.addEventListener('click', async () => {
     const f = $('teachers-excel').files[0];

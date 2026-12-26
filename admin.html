@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1ea8a4">
+  <meta name="theme-color" content="#0a6b45">
+  <script src="js/core/theme.js"></script>
   <title>لوحة التحكم — مدارس جيل الإبداع</title>
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +14,7 @@
   <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
   <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -37,13 +39,13 @@
     </div>
 
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="classes"><i class="fa-solid fa-school" aria-hidden="true"></i> المراحل والصفوف والفصول</button>
-      <button class="tab-btn" data-tab="subjects"><i class="fa-solid fa-book" aria-hidden="true"></i> المواد</button>
-      <button class="tab-btn" data-tab="teachers"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> المدرسين</button>
-      <button class="tab-btn" data-tab="assign"><i class="fa-solid fa-link" aria-hidden="true"></i> إسناد المواد</button>
-      <button class="tab-btn" data-tab="students"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> الطلاب</button>
-      <button class="tab-btn" data-tab="grades"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> عرض الدرجات</button>
-      <button class="tab-btn" data-tab="terms"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> الترمات والحصص</button>
+      <button class="tab-btn active" data-tab="classes" data-permission="structure"><i class="fa-solid fa-school" aria-hidden="true"></i> المراحل والفصول</button>
+      <button class="tab-btn" data-tab="subjects" data-permission="structure"><i class="fa-solid fa-book" aria-hidden="true"></i> المواد</button>
+      <button class="tab-btn" data-tab="teachers" data-permission="accounts"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> الموظفون</button>
+      <button class="tab-btn" data-tab="assign" data-permission="assignments"><i class="fa-solid fa-link" aria-hidden="true"></i> إسناد المواد</button>
+      <button class="tab-btn" data-tab="students" data-permission="students"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> الطلاب</button>
+      <button class="tab-btn" data-tab="grades" data-permission="grades"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> عرض الدرجات</button>
+      <button class="tab-btn" data-tab="terms" data-permission="terms"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> الترمات والحصص</button>
       <button class="tab-btn" data-tab="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i> الإعدادات</button>
       <button class="tab-btn" data-tab="logs"><i class="fa-solid fa-bug" aria-hidden="true"></i> سجل الأخطاء</button>
     </div>
@@ -140,7 +142,10 @@
       </details>
 
       <section class="card">
-        <h3>الشجرة الكاملة</h3>
+        <div class="card-head">
+          <h3 class="card-title">الشجرة الكاملة</h3>
+          <span id="tree-export" class="dt-export"></span>
+        </div>
         <div class="table-scroll" style="border:0;">
           <div id="stages-tree"></div>
         </div>
@@ -192,17 +197,15 @@
 
       <section class="card">
         <h3>قائمة المواد</h3>
-        <div class="table-scroll">
-          <div id="subjects-list"></div>
-        </div>
+        <div id="subjects-list"></div>
       </section>
     </div>
 
     <!-- ============ Teachers Tab ============ -->
     <div class="tab-panel" data-panel="teachers">
       <section class="card">
-        <h3>إضافة مدرس / موظف</h3>
-        <form id="teacher-form" class="grid-4">
+        <h3>إضافة موظف أو مدرس أو مدير</h3>
+        <form id="teacher-form" class="grid-2">
           <div class="form-group">
             <label for="teacher-name">الاسم الكامل</label>
             <input type="text" id="teacher-name" class="form-control" placeholder=" " required>
@@ -223,6 +226,10 @@
               <option value="admin">مدير</option>
             </select>
           </div>
+          <div class="form-group">
+            <label for="teacher-phone">رقم الجوال</label>
+            <input type="tel" id="teacher-phone" class="form-control" placeholder=" " dir="ltr">
+          </div>
           <div class="form-actions">
             <button class="btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة</button>
           </div>
@@ -231,14 +238,14 @@
       </section>
 
       <details class="collapsible">
-        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> استيراد المدرسين من Excel</summary>
+        <summary><i class="fa-solid fa-file-import" aria-hidden="true"></i> استيراد الموظفين والمدرسين من Excel</summary>
         <div class="collapsible-body">
           <div class="card excel-import">
             <div class="card-head">
-              <h3>استيراد المدرسين</h3>
+              <h3>استيراد الموظفين والمدرسين</h3>
               <button type="button" id="teachers-template-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download" aria-hidden="true"></i> تحميل قالب</button>
             </div>
-            <p class="muted" style="margin-top:0;">الأعمدة: <code>full_name</code> , <code>email</code> , <code>password</code> , <code>role</code></p>
+            <p class="muted" style="margin-top:0;">الأعمدة: <code>full_name</code> , <code>email</code> , <code>password</code> , <code>role</code> , <code>phone_country</code> , <code>phone</code></p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="teachers-excel" accept=".xlsx,.xls" class="form-control" style="flex:1; min-width:200px;">
               <button type="button" id="teachers-import-btn" class="btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> رفع ومعاينة</button>
@@ -248,10 +255,8 @@
       </details>
 
       <section class="card">
-        <h3>قائمة المدرسين</h3>
-        <div class="table-scroll">
-          <div id="teachers-list"></div>
-        </div>
+        <h3>قائمة الموظفين والمدرسين</h3>
+        <div id="teachers-list"></div>
       </section>
     </div>
 
@@ -280,9 +285,7 @@
       </section>
       <section class="card">
         <h3>الإسنادات الحالية</h3>
-        <div class="table-scroll">
-          <div id="assign-list"></div>
-        </div>
+        <div id="assign-list"></div>
       </section>
     </div>
 
@@ -338,17 +341,8 @@
       </details>
 
       <section class="card">
-        <div class="card-head">
-          <h3 class="card-title">قائمة الطلاب</h3>
-          <div class="form-group has-icon search-field">
-            <label for="students-search">بحث في الطلاب</label>
-            <i class="fa-solid fa-magnifying-glass field-icon" aria-hidden="true"></i>
-            <input type="search" id="students-search" class="form-control" placeholder="الاسم أو الفصل أو الجوال">
-          </div>
-        </div>
-        <div class="table-scroll">
-          <div id="students-list"></div>
-        </div>
+        <h3>قائمة الطلاب</h3>
+        <div id="students-list"></div>
       </section>
     </div>
 
@@ -371,36 +365,18 @@
         </div>
       </section>
       <section class="card">
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>الطالب</th><th>الفصل</th><th>المادة</th>
-                <th>الترم</th><th class="num">الدرجة</th><th class="num">الغياب</th><th class="num">المشاركة</th><th class="num">المجموع</th><th>المدرس</th>
-              </tr>
-            </thead>
-            <tbody id="gv-tbody"></tbody>
-          </table>
-        </div>
+        <div id="gv-list"></div>
       </section>
     </div>
 
     <!-- ============ Terms Tab ============ -->
     <div class="tab-panel" data-panel="terms">
       <section class="card">
-        <h3>الترمات الدراسية</h3>
+        <h3 id="term-form-title">إضافة ترم</h3>
         <p class="muted" style="margin-top:-6px;">
-          حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (من الأحد إلى الخميس) تلقائياً في صفحة الحضور.
+          أضف عدد الترمات الذي تعمل به مدرستك. حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (من الأحد إلى الخميس) تلقائياً في صفحة الحضور.
         </p>
         <form id="term-form" class="grid-4">
-          <div class="form-group">
-            <label for="term-code">الكود</label>
-            <select id="term-code" class="form-control">
-              <option value="term1">term1 — الترم الأول</option>
-              <option value="term2">term2 — الترم الثاني</option>
-              <option value="term3">term3 — الترم الثالث</option>
-            </select>
-          </div>
           <div class="form-group">
             <label for="term-name">الاسم</label>
             <input type="text" id="term-name" class="form-control" placeholder="الترم الأول" required>
@@ -422,15 +398,14 @@
             <input type="number" id="term-periods" class="form-control" placeholder=" " value="7" min="1" max="12">
           </div>
           <div class="form-actions">
-            <button class="btn" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الترم</button>
+            <button class="btn" type="submit" id="term-submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة الترم</button>
+            <button class="btn btn-secondary" type="button" id="term-cancel" hidden>إلغاء التعديل</button>
           </div>
         </form>
       </section>
       <section class="card">
-        <h3>الترمات الحالية</h3>
-        <div class="table-scroll">
-          <div id="terms-list"></div>
-        </div>
+        <h3>ترمات المدرسة</h3>
+        <div id="terms-list"></div>
       </section>
     </div>
     <!-- ============ Settings Tab ============ -->
@@ -489,7 +464,7 @@
             <button type="button" class="btn btn-danger" id="log-clear"><i class="fa-solid fa-broom" aria-hidden="true"></i> تنظيف</button>
           </div>
         </div>
-        <div class="table-scroll"><div id="log-list"></div></div>
+        <div id="log-list"></div>
       </section>
     </div>
   </main>
@@ -523,14 +498,22 @@
     </div>
   </div>
 
+  <div id="print-area"></div>
+
   <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
   <script src="js/core/ui.js"></script>
+  <script src="js/core/access.js"></script>
+  <script src="js/core/search-select.js"></script>
   <script src="js/core/dates.js"></script>
   <script src="js/core/excel.js"></script>
+  <script src="js/core/export.js"></script>
   <script src="js/core/phone.js"></script>
   <script src="js/core/shell.js"></script>
   <script src="js/components/student-card.js"></script>
+  <script src="js/components/data-table.js"></script>
+  <script src="js/components/edit-dialog.js"></script>
+  <script src="js/components/accounts.js"></script>
   <script src="js/pages/admin.js"></script>
   <script src="js/pages/admin-import.js"></script>
   <script src="js/pages/admin-settings.js"></script>

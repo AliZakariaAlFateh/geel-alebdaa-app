@@ -3,14 +3,15 @@
 const SETTINGS_FIELDS = ['absences_per_point', 'activities_per_point', 'late_absence_weight', 'excused_absence_weight', 'score_step', 'default_phone_country'];
 
 class SettingsPanel {
-  constructor(profile) {
-    this.canEdit = profile.role === 'admin';
+  constructor() {
+    this.canEdit = can('settings');
     fillSelect($('set-default_phone_country'), Phone.commonCountries.map(c => ({ id: c, name: Phone.countryName(c) })), { placeholder: 'اختر الدولة' });
     $('settings-form').addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
     $('settings-form').addEventListener('input', () => this.preview());
     $('settings-form').querySelectorAll('input, select, button').forEach(el => { el.disabled = !this.canEdit; });
     $('settings-readonly').hidden = this.canEdit;
-    $('face-sync-card').hidden = !this.canEdit;
+    this.canSync = ['developer', 'admin'].includes(Access.profile.role);
+    $('face-sync-card').hidden = !this.canSync;
     $('face-key-btn').onclick = () => this.createKey();
   }
 
@@ -19,7 +20,7 @@ class SettingsPanel {
       const cfg = await fetchSettings();
       SETTINGS_FIELDS.forEach(k => { $(`set-${k}`).value = typeof cfg[k] === 'number' ? String(Number(cfg[k])) : cfg[k]; });
       this.preview();
-      if (this.canEdit) await this.loadSyncStatus();
+      if (this.canSync) await this.loadSyncStatus();
     } catch (e) { $('settings-preview').innerHTML = errorHint(e); }
   }
 

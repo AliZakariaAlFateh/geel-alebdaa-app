@@ -11,12 +11,12 @@ class GradebookPage {
   constructor() { this.students = []; this.token = 0; this.dirty = false; }
 
   async init() {
-    if (!await requireAuth()) return;
-    const profile = await getCurrentProfile();
-    if (!profile) { window.location.href = 'login.html'; return; }
-    setupShell(profile);
-    window._isAdmin = this.isAdmin = profile.role === 'admin';
-    $('print-btn').hidden = !this.isAdmin;
+    const profile = await openPage();
+    if (!profile) return;
+    this.canPrint = can('certificates');
+    $('print-btn').hidden = !this.canPrint;
+    $('gb-export').innerHTML = exportButtons();
+    bindExport($('gb-export'), () => this.exportTable());
 
     const terms = await fetchTerms();
     fillTermSelect($('term'), terms);
@@ -93,7 +93,7 @@ class GradebookPage {
           <th style="width:40px;">#</th><th>اسم الطالب</th>
           ${GRADE_PARTS.map(p => `<th>${p.label} <small>من ${this.maxOf(p)}</small></th>`).join('')}
           <th class="num">المجموع <small>من ${totalMax}</small></th>
-          ${this.isAdmin ? '<th>طباعة</th>' : ''}
+          ${this.canPrint ? '<th>طباعة</th>' : ''}
         </tr></thead>
         <tbody>${this.students.map((s, i) => `
           <tr data-sid="${s.student_id}">
@@ -102,7 +102,7 @@ class GradebookPage {
               <small class="muted row-sub">${s.sessions ? `غياب ${s.absent} • أنشطة ${s.activities} • ${s.sessions} حصة` : 'لا يوجد رصد حضور'}</small></td>
             ${GRADE_PARTS.map(p => this.inputHtml(s, p)).join('')}
             <td class="num"><b class="row-total"></b></td>
-            ${this.isAdmin ? `<td><button type="button" class="btn btn-sm btn-secondary" data-print="${s.student_id}">${icon('print')} شهادة</button></td>` : ''}
+            ${this.canPrint ? `<td><button type="button" class="btn btn-sm btn-secondary" data-print="${s.student_id}">${icon('print')} شهادة</button></td>` : ''}
           </tr>`).join('')}
         </tbody>
       </table>`;
@@ -115,6 +115,19 @@ class GradebookPage {
         inputmode="decimal" value="${s[part.key] ?? ''}" aria-label="${part.label} — ${esc(s.full_name)}">
       ${part.auto ? '<span class="auto-tag"></span>' : ''}
     </div></td>`;
+  }
+
+  exportTable() {
+    return {
+      title: 'كشف الدرجات',
+      meta: [['الفصل', this.picker.className], ['المادة', this.picker.subject?.name || ''], ['الترم', $('term').selectedOptions[0]?.text || '']],
+      head: ['الطالب', ...GRADE_PARTS.map(p => `${p.label} (من ${this.picker.subject ? this.maxOf(p) : 0})`), 'المجموع'],
+      rows: this.rows().map(tr => [
+        this.student(tr).full_name,
+        ...GRADE_PARTS.map(p => { const v = this.input(tr, p).value; return v === '' ? null : Number(v); }),
+        tr.querySelector('.row-total').textContent
+      ])
+    };
   }
 
   rows() { return [...document.querySelectorAll('#students-area tr[data-sid]')]; }
@@ -201,7 +214,7 @@ class GradebookPage {
     await this.load();
   }
 
-  // ---- الطباعة (المدير فقط) ----
+  // ---- الطباعة (صلاحية الشهادات) ----
   async printOne(studentId) { await this.printCertificates(q => q.eq('student_id', studentId), 'لا توجد درجة محفوظة لهذا الطالب'); }
   async printClass() { await this.printCertificates(q => q.eq('class_id', this.picker.classId), 'لا توجد درجات محفوظة لهذا الفصل'); }
 

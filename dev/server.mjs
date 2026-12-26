@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, openDatabase, migrate, seed } from './database.mjs';
+import { ROOT, openDatabase, migrate, seed, ensureDeveloper } from './database.mjs';
 import { createApi } from './api.mjs';
 
 const PORT = 5480;
@@ -59,6 +59,8 @@ function sendFile(res, pathname) {
     return res.writeHead(404).end('Not found');
   }
   res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' });
+  // هذه العلامة وحدها توجّه الموقع لقاعدة التطوير (انظر supabase-config.js)
+  if (file.endsWith('.html')) return res.end(fs.readFileSync(file, 'utf8').replace('<head>', "<head><script>window.APP_ENV = 'development'</script>"));
   fs.createReadStream(file).pipe(res);
 }
 
@@ -72,6 +74,7 @@ async function main() {
   if (applied.length) console.log('تم تطبيق:', applied.join(', '));
   const { rows: [{ empty }] } = await db.query('select not exists (select 1 from auth.users) as empty');
   if (empty) await seed(db, DEV_PASSWORD);
+  else await ensureDeveloper(db, DEV_PASSWORD);
   const server = await serve(db, PORT);
   console.log(`بيئة التطوير تعمل: http://localhost:${PORT}   (Ctrl+C للإيقاف)`);
   process.once('SIGINT', async () => { server.close(); await db.close(); process.exit(0); });

@@ -10,23 +10,21 @@ function esc(s) {
 }
 
 
-function termLabel(term) {
-  const map = {
-    'term1': 'الترم الأول',
-    'term2': 'الترم الثاني',
-    'term3': 'الترم الثالث',
-    'final': 'النهائي',
-    'term-1': 'الترم الأول',
-    'term-2': 'الترم الثاني',
-    'final-term': 'النهائي'
-  };
-  return map[term] || term || '';
+/** توحيد النص للبحث: بدون تشكيل، وأ/إ/آ = ا، وة = ه، وى = ي، والأرقام العربية = الإنجليزية */
+function normalizeText(s) {
+  return String(s ?? '').toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\s+/g, ' ').trim();
 }
 
-// ألوان الهوية (التركواز)
-const BRAND = '#1ea8a4';
-const BRAND_DARK = '#0f5e5c';
-const ROLE_LABELS = { admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
+// أسماء الترمات كما سمّتها المدرسة، تملؤها fetchTerms(). "النهائي" قيمة قديمة في بعض الدرجات.
+const termNames = { final: 'النهائي' };
+const termLabel = (code) => termNames[code] || code || '';
+
+const BRAND = 'var(--primary)';   // لون الثيم الحالي (theme.js)
+const ROLE_LABELS = { developer: 'المطوّر', admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
 
 /** أيقونة Font Awesome بالاسم: icon('print') */
 function icon(name, cls = '') {
@@ -123,6 +121,8 @@ function errorText(err) {
   if (['PGRST202', 'PGRST205', '42P01', '42703', '42883'].includes(err?.code)) {
     return 'قاعدة البيانات تحتاج ترقية — شغّل آخر ملف في database/migrations على قاعدة البيانات.';
   }
+  if (err?.code === '23503') return 'لا يمكن الحذف لوجود درجات أو سجلات مرتبطة به.';
+  if (err?.code === '23505') return 'هذه البيانات مسجلة من قبل.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(err?.message || '')) {
     return 'تعذّر الاتصال بالخادم — تأكد من الإنترنت ثم أعد المحاولة.';
   }
@@ -143,13 +143,13 @@ function errorHint(err) {
 // ============================ الطباعة ============================
 /**
  * يطبع محتوى HTML في صفحات A4 (ومنها "حفظ كـ PDF").
- * opts: { title: اسم ملف الـ PDF, landscape, allowed: صلاحية الطباعة (الافتراضي: المدير فقط) }
+ * opts: { title: اسم ملف الـ PDF, landscape, margin, allowed: صلاحية الطباعة (الافتراضي: صلاحية الشهادات) }
  */
-async function safePrint(htmlContent, { title, landscape = false, allowed = window._isAdmin } = {}) {
+async function safePrint(htmlContent, { title, landscape = false, margin = landscape ? '8mm' : '0', allowed = can('certificates') } = {}) {
   if (!allowed) return toast('غير مصرح بالطباعة', 'error');
   await closeDialog();
   const area = $('print-area');
-  area.innerHTML = `<style>@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '8mm' : '0'}; }</style>${htmlContent}`;
+  area.innerHTML = `<style>@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${margin}; }</style>${htmlContent}`;
 
   // نجهّز المحتوى خارج الشاشة: تحميل الصور ثم ضبط الشهادة على صفحة واحدة
   area.classList.add('is-measuring');

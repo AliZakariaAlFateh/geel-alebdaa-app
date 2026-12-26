@@ -1,5 +1,5 @@
 // attendance-reports.js — تقارير الحضور: يومي، أسبوعي، شهري، ترم، سنوي، فترة محددة
-// العرض للجميع حسب الصلاحية؛ الطباعة وPDF وExcel للإدارة (مدير / موظف).
+// العرض للجميع حسب الصلاحية؛ الطباعة وPDF وExcel لمن يملك صلاحية التصدير.
 
 const DAY_STATUS = {
   present: { label: 'حاضر',       short: 'ح', badge: 'success' },
@@ -29,7 +29,7 @@ class AttendanceReports {
     ['rep-day', 'rep-week', 'rep-month', 'rep-from', 'rep-to'].forEach(id => { $(id).onchange = () => this.load(); });
     $('rep-print').onclick = () => this.print();
     $('rep-export').onclick = () => this.exportExcel();
-    ['rep-print', 'rep-export'].forEach(id => { $(id).hidden = !page.staff; });
+    ['rep-print', 'rep-export'].forEach(id => { $(id).hidden = !can('export'); });
     StudentCard.bind($('rep-area'), () => page.picker.subjectId);
     this.showControls();
   }
@@ -267,26 +267,15 @@ class AttendanceReports {
     if (!this.ready()) return;
     const { period, className, subject } = this.report;
     const s = this.stats();
-    safePrint(`
-      <section class="report-sheet ${this.table().head.length > 18 ? 'is-dense' : ''}">
-        <header class="report-head">
-          <img src="Images/logo-Geel_Ebdaa_3.png" alt="">
-          <div><h1>مدارس جيل الإبداع</h1><h2>تقرير الحضور والغياب ${esc(period.label)}</h2></div>
-          <img src="Images/Logo_Minister_Education_Sudia_With_Vision.jpg" alt="">
-        </header>
-        <div class="report-meta">
-          <span><b>الفصل:</b> ${esc(className)}</span><span><b>المادة:</b> ${esc(subject)}</span>
-          <span><b>الفترة:</b> ${esc(this.dateRange())}</span><span><b>أيام مرصودة:</b> ${s.recordedDays}</span>
-        </div>
-        ${this.tableHtml({ interactive: false })}
-        <footer class="report-foot">
-          <span>طُبع في: ${esc(fmtBoth(new Date()))}</span><span>المسؤول: ................................</span><span>مدير المدرسة: ................................</span>
-        </footer>
-      </section>`, { title: this.fileName(), landscape: true, allowed: this.page.staff });
+    safePrint(reportSheet({
+      title: `تقرير الحضور والغياب ${period.label}`,
+      meta: [['الفصل', className], ['المادة', subject], ['الفترة', this.dateRange()], ['أيام مرصودة', s.recordedDays]],
+      table: this.tableHtml({ interactive: false }), dense: this.table().head.length > 18
+    }), { title: this.fileName(), landscape: true, allowed: can('export') });
   }
 
   exportExcel() {
-    if (!this.ready() || !this.page.staff) return;
+    if (!this.ready() || !can('export')) return;
     const { head, rows } = this.table();
     const { period, className, subject } = this.report;
     const text = (c) => (c !== null && typeof c === 'object' ? c.text : c);

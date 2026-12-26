@@ -1,5 +1,6 @@
 // supabase-config.js
-// البيئة تُحدد من عنوان الموقع: على جهازك تعمل قاعدة التطوير دائماً، فلا تلمس التجارب بيانات المدرسة.
+// قاعدة التطوير تعمل فقط عند فتح الموقع من خادم التطوير (npm --prefix dev start) لأنه يضيف APP_ENV للصفحة.
+// أي طريقة أخرى (الدومين، أو فتح الملف مباشرة) تتصل بقاعدة المدرسة الحقيقية.
 const ENVIRONMENTS = {
   production: {
     url: 'https://jwuovphlsdevbsamwcjv.supabase.co',
@@ -10,7 +11,8 @@ const ENVIRONMENTS = {
     key: 'local-dev'
   }
 };
-const IS_DEV = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+const IS_DEV = window.APP_ENV === 'development';
+const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
 const { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } = ENVIRONMENTS[IS_DEV ? 'development' : 'production'];
 
 const _supabase = Logger.instrument(supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
@@ -30,40 +32,12 @@ async function getCurrentUser() {
   return session ? session.user : null;
 }
 
-async function getCurrentProfile() {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  const { data, error } = await _supabase
-    .from('profiles').select('*').eq('id', user.id).single();
-  if (error) return null;
-  Logger.setUser(data);
-  return data;
-}
-
 async function logout() {
   await _supabase.auth.signOut();
   window.location.href = 'login.html';
 }
 
-async function requireAuth() {
-  const u = await getCurrentUser();
-  if (!u) { window.location.href = 'login.html'; return null; }
-  return u;
-}
-
-async function requireRole(roles) {
-  const p = await getCurrentProfile();
-  if (!p) { window.location.href = 'login.html'; return null; }
-  if (!roles.includes(p.role)) {
-    window.location.href = (p.role === 'teacher') ? 'dashboard.html' : 'admin.html';
-    return null;
-  }
-  return p;
-}
-
 // ---- بيانات مشتركة بين الصفحات ----
-const isStaff = (profile) => profile.role === 'admin' || profile.role === 'employee';
-
 /** ينفّذ دالة قاعدة بيانات ويرجع النتيجة أو يرمي الخطأ */
 async function callRpc(fn, args) {
   const { data, error } = await _supabase.rpc(fn, args);
@@ -74,6 +48,7 @@ async function callRpc(fn, args) {
 async function fetchTerms() {
   const { data, error } = await _supabase.from('academic_terms').select('*').order('start_date');
   if (error) throw error;
+  data.forEach(t => { termNames[t.code] = t.name; });
   return data;
 }
 

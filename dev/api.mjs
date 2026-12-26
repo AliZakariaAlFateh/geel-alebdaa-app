@@ -35,12 +35,12 @@ function asUser(db, req, run) {
 
 // ---------------- Auth ----------------
 async function auth(db, req) {
-  const session = ({ id, email }) => ({
+  const session = ({ id, email, raw_user_meta_data }) => ({
     access_token: `dev.${id}`, refresh_token: id, token_type: 'bearer', expires_in: 604800,
-    expires_at: Math.floor(Date.now() / 1000) + 604800, user: { id, email, aud: 'authenticated' }
+    expires_at: Math.floor(Date.now() / 1000) + 604800, user: { id, email, aud: 'authenticated', user_metadata: raw_user_meta_data || {} }
   });
   const find = async (column, value) =>
-    (await db.query(`select id, email, password_hash from auth.users where ${column} = $1`, [value])).rows[0];
+    (await db.query(`select id, email, password_hash, raw_user_meta_data from auth.users where ${column} = $1`, [value])).rows[0];
 
   switch (req.pathname.slice('/auth/v1/'.length)) {
     case 'token': {
@@ -59,7 +59,12 @@ async function auth(db, req) {
     }
     case 'user': {
       const user = userIdOf(req) && await find('id', userIdOf(req));
-      return user ? { status: 200, body: session(user).user } : { status: 401, body: { code: 401, msg: 'Unauthorized' } };
+      if (!user) return { status: 401, body: { code: 401, msg: 'Unauthorized' } };
+      if (req.method === 'PUT') {
+        user.raw_user_meta_data = { ...user.raw_user_meta_data, ...req.body.data };
+        await db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [user.id, user.raw_user_meta_data]);
+      }
+      return { status: 200, body: session(user).user };
     }
     default: return { status: 204 };   // logout
   }

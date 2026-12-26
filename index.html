@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1ea8a4">
+  <meta name="theme-color" content="#0a6b45">
+  <script src="js/core/theme.js"></script>
   <title>الشهادات — مدارس جيل الإبداع</title>
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
   <meta property="og:title" content="الشهادات - مدارس جيل الإبداع" />
@@ -25,6 +26,7 @@
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body data-page="certificates">
   <div id="app-shell"></div>
@@ -58,18 +60,7 @@
     </section>
 
     <section class="card">
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>الطالب</th><th>المرحلة</th><th>الصف</th>
-              <th>الفصل</th><th>المادة</th><th class="num">الاختبار</th>
-              <th class="num">الغياب</th><th class="num">المشاركة</th><th class="num">المجموع</th><th>طباعة</th>
-            </tr>
-          </thead>
-          <tbody id="cert-tbody"></tbody>
-        </table>
-      </div>
+      <div id="cert-list"></div>
     </section>
   </main>
 
@@ -78,8 +69,13 @@
   <script src="js/core/logger.js"></script>
   <script src="supabase-config.js"></script>
   <script src="js/core/ui.js"></script>
+  <script src="js/core/access.js"></script>
+  <script src="js/core/search-select.js"></script>
   <script src="js/core/dates.js"></script>
+  <script src="js/core/excel.js"></script>
+  <script src="js/core/export.js"></script>
   <script src="js/core/shell.js"></script>
+  <script src="js/components/data-table.js"></script>
   <script src="js/pages/certificates.js"></script>
   <script src="js/app.js"></script>
 </body>

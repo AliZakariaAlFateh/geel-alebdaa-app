@@ -17,7 +17,8 @@ begin
   end if;
 end $$;
 
-update public.profiles set role = 'admin',    full_name = 'مدير التطوير' where email = 'admin@dev.test';
+update public.profiles set is_active = true, phone = '+96655900000' || (length(email) % 10) where email like '%@dev.test';
+update public.profiles set role = 'admin', is_owner = true, full_name = 'مدير التطوير' where email = 'admin@dev.test';
 update public.profiles set role = 'employee', full_name = 'موظف التطوير' where email = 'employee@dev.test';
 update public.profiles set full_name = 'أ. خالد التجريبي' where email = 'teacher1@dev.test';
 update public.profiles set full_name = 'أ. سعيد التجريبي' where email = 'teacher2@dev.test';

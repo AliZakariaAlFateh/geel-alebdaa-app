@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a6b45">
+  <script src="js/core/theme.js"></script>
+  <title>صفحة المطوّر — مدارس جيل الإبداع</title>
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/css/intlTelInput.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="print.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/js/intlTelInputWithUtils.min.js"></script>
+</head>
+<body data-page="developer">
+  <div id="app-shell"></div>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>صفحة المطوّر</h1>
+        <p>التحكم في المنصة وحساب صاحبها وصلاحيات كل دور. هذه الصفحة لا يراها غيرك.</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat "><div class="stat-icon"><i class="fa-solid fa-crown" aria-hidden="true"></i></div><div><div class="stat-value" id="dv-owners">—</div><div class="stat-label">صاحب منصة</div></div></div>
+      <div class="stat is-info"><div class="stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></div><div><div class="stat-value" id="dv-accounts">—</div><div class="stat-label">حساب</div></div></div>
+      <div class="stat is-success"><div class="stat-icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></div><div><div class="stat-value" id="dv-students">—</div><div class="stat-label">طالب</div></div></div>
+      <a class="stat is-danger" href="admin.html#logs" title="فتح سجل الأخطاء"><div class="stat-icon"><i class="fa-solid fa-bug" aria-hidden="true"></i></div><div><div class="stat-value" id="dv-errors">—</div><div class="stat-label">خطأ غير محلول</div></div></a>
+    </div>
+
+    <section class="card">
+      <h3>حالة المنصة</h3>
+      <div class="platform-row">
+        <div id="platform-state" class="platform-state"></div>
+        <button type="button" id="platform-toggle" class="btn"></button>
+      </div>
+      <form id="platform-form" class="platform-message">
+        <div class="form-group">
+          <label for="stop-message">الرسالة التي تظهر عند إيقاف المنصة</label>
+          <input type="text" id="stop-message" class="form-control" maxlength="500" placeholder=" " required>
+        </div>
+        <button class="btn btn-secondary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الرسالة</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h3>إنشاء حساب صاحب المنصة</h3>
+      <p class="muted">يدخل كمدير بصلاحيات العميل، ويضيف بنفسه المديرين والموظفين والمدرسين. لا يستطيع أي مدير آخر إيقافه أو حذفه.</p>
+      <form id="owner-form" class="grid-2">
+        <div class="form-group"><label for="owner-name">الاسم الكامل</label>
+          <input type="text" id="owner-name" class="form-control" placeholder=" " required></div>
+        <div class="form-group"><label for="owner-email">البريد الإلكتروني</label>
+          <input type="email" id="owner-email" class="form-control" placeholder=" " required dir="ltr"></div>
+        <div class="form-group"><label for="owner-password">كلمة المرور (فارغة = تلقائية)</label>
+          <input type="text" id="owner-password" class="form-control" placeholder=" " dir="ltr" autocomplete="off"></div>
+        <div class="form-group"><label for="owner-phone">رقم الجوال</label>
+          <input type="tel" id="owner-phone" class="form-control" placeholder=" " dir="ltr"></div>
+        <div class="form-actions"><button class="btn" type="submit"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> إنشاء الحساب</button></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h3>الحسابات</h3>
+      <p class="muted">إيقاف حساب يمنع صاحبه وحده من الدخول. لإيقاف الجميع استخدم "إيقاف المنصة".</p>
+      <div id="dev-accounts"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3 class="card-title">صلاحيات كل دور</h3>
+        <button type="button" id="perm-save" class="btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الصلاحيات</button>
+      </div>
+      <div id="perm-table" class="table-scroll" style="max-height:none;"></div>
+    </section>
+  </main>
+
+  <div id="print-area"></div>
+
+  <script src="js/core/logger.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/access.js"></script>
+  <script src="js/core/search-select.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/excel.js"></script>
+  <script src="js/core/export.js"></script>
+  <script src="js/core/phone.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/components/data-table.js"></script>
+  <script src="js/components/edit-dialog.js"></script>
+  <script src="js/components/accounts.js"></script>
+  <script src="js/pages/developer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

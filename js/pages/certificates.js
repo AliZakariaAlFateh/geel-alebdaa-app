@@ -1,4 +1,4 @@
-// certificates.js — عرض وطباعة الشهادات (المدير فقط)
+// certificates.js — عرض وطباعة الشهادات (صلاحية الشهادات)
 // درجة المادة = الاختبار + الغياب + المشاركة، والمجموع محفوظ في grades.total_score
 
 const CERT_SELECT = `
@@ -16,12 +16,11 @@ const byStudentName = (a, b) => (a.students?.full_name || '').localeCompare(b.st
 const certFileName = (rows) => rows.length === 1 ? `شهادة ${rows[0].students?.full_name || ''}` : `شهادات ${rows[0].students?.classes?.name || ''}`;
 
 let _currentCerts = [];
+let _certTable;
 
 async function initCertificatesPage() {
-  const profile = await requireRole(['admin']);
-  if (!profile) return;
-  window._isAdmin = true;
-  setupShell(profile);
+  if (!await openPage()) return;
+  _certTable = createCertificatesTable();
 
   const list = async (query) => { const { data, error } = await query; if (error) throw error; return data; };
   const [stages, subjects, terms] = await Promise.all([
@@ -48,10 +47,29 @@ async function initCertificatesPage() {
   await loadCertificates();
 }
 
+function createCertificatesTable() {
+  const of = {
+    cls: g => g.students?.classes?.name, grade: g => g.students?.classes?.grade_levels?.name,
+    stage: g => g.students?.classes?.grade_levels?.stages?.name
+  };
+  return new DataTable('cert-list', {
+    name: 'cert', title: 'نتائج الطلاب', search: 'بحث بالاسم أو المادة', empty: ['graduation-cap', 'لا نتائج'],
+    columns: [
+      { label: 'الطالب', value: g => g.students?.full_name, html: g => `<b>${esc(g.students?.full_name || '')}</b>` },
+      { label: 'المرحلة', value: of.stage }, { label: 'الصف', value: of.grade }, { label: 'الفصل', value: of.cls },
+      { label: 'المادة', value: g => g.subjects?.name }, { label: 'الترم', value: g => termLabel(g.term) },
+      { label: 'الاختبار', value: g => g.score, num: true }, { label: 'الغياب', value: g => g.absence_score, num: true },
+      { label: 'المشاركة', value: g => g.participation_score, num: true },
+      { label: 'المجموع', value: g => g.total_score, html: g => `<b>${g.total_score ?? '—'}</b>`, num: true }
+    ],
+    actions: g => `
+      <button type="button" class="btn btn-sm" onclick="window.__printOne('${g.id}')">${icon('file-lines')} المادة</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="window.printStudentFullReport('${g.student_id}')">${icon('clipboard-list')} تقرير كامل</button>`
+  });
+}
+
 async function loadCertificates() {
-  const tbody = $('cert-tbody');
-  const message = (text) => { tbody.innerHTML = `<tr><td colspan="10">${text}</td></tr>`; };
-  message('جاري التحميل...');
+  _certTable.message(emptyState('spinner', 'جاري التحميل...'));
   try {
     _currentCerts = await fetchAllRows(() => {
       let q = _supabase.from('grades').select(CERT_SELECT).order('id');
@@ -60,31 +78,8 @@ async function loadCertificates() {
       if ($('f-term').value) q = q.eq('term', $('f-term').value);
       return q;
     });
-  } catch (e) { return message(errorHint(e)); }
-  if (!_currentCerts.length) return message('لا نتائج');
-
-  // العرض لأول 500 فقط حفاظاً على سرعة الصفحة؛ الطباعة تشمل الكل
-  const SHOWN = 500;
-  tbody.innerHTML = _currentCerts.slice(0, SHOWN).map(g => {
-    const cls = g.students?.classes;
-    return `
-      <tr>
-        <td>${esc(g.students?.full_name || '')}</td>
-        <td>${esc(cls?.grade_levels?.stages?.name || '')}</td>
-        <td>${esc(cls?.grade_levels?.name || '')}</td>
-        <td>${esc(cls?.name || '')}</td>
-        <td>${esc(g.subjects?.name || '')}</td>
-        <td class="num">${g.score ?? '—'}</td>
-        <td class="num">${g.absence_score ?? '—'}</td>
-        <td class="num">${g.participation_score ?? '—'}</td>
-        <td class="num"><b>${g.total_score ?? '—'}</b></td>
-        <td style="white-space:nowrap;">
-          <button class="btn btn-sm" onclick="window.__printOne('${g.id}')">${icon('file-lines')} المادة</button>
-          <button class="btn btn-sm btn-secondary" onclick="window.printStudentFullReport('${g.student_id}')">${icon('clipboard-list')} تقرير كامل</button>
-        </td>
-      </tr>`;
-  }).join('') + (_currentCerts.length > SHOWN
-    ? `<tr><td colspan="10" class="muted">يُعرض ${SHOWN} من ${_currentCerts.length} — استخدم التصفية لتحديد الفصل</td></tr>` : '');
+    _certTable.setRows([..._currentCerts].sort(byStudentName));
+  } catch (e) { _certTable.message(errorHint(e)); }
 }
 
 // ============================ CERTIFICATE HTML ============================

@@ -1,34 +1,126 @@
-// admin.js — لوحة التحكم: الهيكل الدراسي، المواد، المدرسون، الطلاب، الدرجات، الترمات
+// admin.js — لوحة التحكم: الهيكل الدراسي، المواد، الموظفون، الطلاب، الدرجات، الترمات
 // ============================ ADMIN PAGE ============================
-const adminState = { stages: [], grades: [], classes: [], subjects: [], teachers: [], students: [] };
+const adminState = { stages: [], grades: [], classes: [], subjects: [], staff: [], teachers: [], students: [] };
 
 const adminPanels = {};   // لوحات مستقلة: الإعدادات وسجل الأخطاء
+const adminTables = {};   // جداول العرض (DataTable)
 
 async function initAdminPage() {
-  const profile = await requireRole(['admin','employee']);
-  if (!profile) return;
-  setupShell(profile);
+  if (!await openPage()) return;
 
-  window._isAdmin = profile.role === 'admin';
-  adminPanels.settings = new SettingsPanel(profile);
-  if (window._isAdmin) adminPanels.logs = new ErrorLogPanel();
-  else document.querySelector('[data-tab="logs"]').remove();
-
-  $('students-search')?.addEventListener('input', renderStudentsList);
-  bindTermsAdmin();
-
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  // كل تبويب يظهر لمن يملك صلاحيته فقط
+  const tabs = [...document.querySelectorAll('.tab-btn')].filter(b => {
+    const allowed = b.dataset.tab === 'logs' ? isDeveloper() : !b.dataset.permission || can(b.dataset.permission);
+    if (!allowed) b.remove();
+    return allowed;
   });
+  adminPanels.settings = new SettingsPanel();
+  if (isDeveloper()) adminPanels.logs = new ErrorLogPanel();
+  createAdminTables();
+  bindTermsAdmin();
+  await loadTermsAdmin();   // أسماء الترمات مطلوبة في عرض الدرجات أيضاً
+  tabs.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-  switchTab('classes');
+  const wanted = location.hash.slice(1);   // مثال: admin.html#logs
+  switchTab((tabs.find(b => b.dataset.tab === wanted) || tabs[0]).dataset.tab);
   await loadAllAdminData();
   bindAdminForms();
-  bindTeacherCreation();
+  bindStaffForm();
   bindTeacherAssignments();
   bindStudentForm();
   bindGradesView();
   bindExcelImports();
+}
+
+function createAdminTables() {
+  const rowButtons = (...list) => list.map(([fn, args, cls, iconName, label]) =>
+    `<button type="button" class="btn btn-sm ${cls}" onclick="window.${fn}(${args.map(a => `'${a}'`).join()})">${icon(iconName)} ${label}</button>`).join('');
+  const classOptions = () => adminState.classes.map(c => ({ id: c.id, name: classPath(c) }));
+  const className = (id) => { const c = adminState.classes.find(x => x.id === id); return c ? classPath(c) : ''; };
+
+  adminTables.students = new DataTable('students-list', {
+    name: 'students', title: 'قائمة الطلاب', search: 'بحث في الطلاب', empty: ['user-graduate', 'لا طلاب بعد'],
+    columns: [
+      { label: 'رقم الطالب', value: s => s.id, screen: false },
+      { label: 'الاسم', value: s => s.full_name, html: s => StudentCard.link(s.id, s.full_name) },
+      { label: 'الفصل', value: s => className(s.class_id) },
+      { label: 'رقم الهوية', value: s => s.national_id },
+      { label: 'جوال الطالب', value: s => s.student_phone, html: s => Phone.html(s.student_phone) },
+      { label: 'جوال ولي الأمر', value: s => s.guardian_phone, html: s => Phone.html(s.guardian_phone) }
+    ],
+    filters: [{ key: 'class', label: 'الفصل', options: classOptions, test: (s, id) => String(s.class_id) === id }],
+    actions: s => rowButtons(['__transferStudent', [s.id], 'btn-secondary', 'right-left', 'نقل'],
+      ['__editStudent', [s.id], 'btn-warning', 'pen', 'تعديل'], ['__delStudent', [s.id], 'btn-danger', 'trash-can', 'حذف'])
+  });
+
+  adminTables.subjects = new DataTable('subjects-list', {
+    name: 'subjects', title: 'قائمة المواد', search: 'بحث في المواد', empty: ['book', 'لا مواد بعد'],
+    columns: [
+      { label: 'المادة', value: s => s.name, html: s => `<b>${esc(s.name)}</b>` },
+      { label: 'درجة الاختبار', value: s => s.max_score, num: true },
+      { label: 'درجة الغياب', value: s => s.absence_max_score ?? 0, num: true },
+      { label: 'درجة المشاركة', value: s => s.participation_max_score, num: true },
+      { label: 'المجموع', value: s => Number(s.max_score) + Number(s.absence_max_score ?? 0) + Number(s.participation_max_score), num: true }
+    ],
+    actions: s => rowButtons(['__editSubject', [s.id], 'btn-warning', 'pen', 'تعديل'], ['__delSubject', [s.id], 'btn-danger', 'trash-can', 'حذف'])
+  });
+
+  adminTables.staff = new AccountsTable('teachers-list', { name: 'staff', title: 'الموظفون والمدرسون', onChange: loadAllAdminData });
+
+  const teacherName = (a) => a.profiles?.full_name || a.profiles?.email || '';
+  const assignedNames = (a) => adminState.classes.filter(c => a.classIds.includes(c.id)).map(classPath);
+  adminTables.assignments = new DataTable('assign-list', {
+    name: 'assignments', title: 'إسناد المواد والفصول', search: 'بحث في الإسنادات', empty: ['link', 'لا إسنادات بعد'],
+    columns: [
+      { label: 'المدرس', value: teacherName, html: a => `<b>${esc(teacherName(a))}</b>` },
+      { label: 'المادة', value: a => a.subjects?.name },
+      { label: 'الفصول', value: a => assignedNames(a).join('، '),
+        html: a => `<div class="chips">${assignedNames(a).map(n => `<span class="chip">${esc(n)}</span>`).join('')
+          || `<span class="badge badge-warning">${icon('triangle-exclamation')} لم تُحدد فصول — لا يرى المدرس أي طلاب</span>`}</div>` }
+    ],
+    filters: [
+      { key: 'subject', label: 'المادة', options: () => adminState.subjects, test: (a, id) => String(a.subject_id) === id },
+      { key: 'class', label: 'الفصل', options: classOptions, test: (a, id) => a.classIds.includes(Number(id)) }
+    ],
+    actions: a => rowButtons(['__editAssign', [a.teacher_id, a.subject_id], 'btn-warning', 'pen', 'الفصول'],
+      ['__delAssign', [a.teacher_id, a.subject_id], 'btn-danger', 'link-slash', 'فك'])
+  });
+
+  adminTables.grades = new DataTable('gv-list', {
+    name: 'gv', title: 'الدرجات', search: 'بحث في الدرجات', empty: ['chart-column', 'لا توجد درجات مطابقة'],
+    columns: [
+      { label: 'الطالب', value: g => g.students?.full_name, html: g => `<b>${esc(g.students?.full_name || '')}</b>` },
+      { label: 'الفصل', value: g => className(g.class_id) },
+      { label: 'المادة', value: g => g.subjects?.name },
+      { label: 'الترم', value: g => termLabel(g.term) },
+      { label: 'الاختبار', value: g => g.score, num: true },
+      { label: 'الغياب', value: g => g.absence_score, num: true },
+      { label: 'المشاركة', value: g => g.participation_score, num: true },
+      { label: 'المجموع', value: g => g.total_score, html: g => `<b>${g.total_score ?? '—'}</b>`, num: true },
+      { label: 'المدرس', value: g => g.profiles?.full_name || g.profiles?.email }
+    ]
+  });
+
+  adminTables.terms = new DataTable('terms-list', {
+    name: 'terms', title: 'الترمات الدراسية', empty: ['calendar-days', 'لا ترمات بعد'],
+    columns: [
+      { label: 'الترم', value: t => t.name, html: t => `<b>${esc(t.name)}</b>` },
+      { label: 'البداية', value: t => fmtBoth(parseISO(t.start_date)) },
+      { label: 'النهاية', value: t => fmtBoth(parseISO(t.end_date)) },
+      { label: 'الأسابيع', value: t => termWeeks(t).length, num: true },
+      { label: 'حصص/يوم', value: t => t.periods_per_day, num: true }
+    ],
+    actions: t => rowButtons(['__editTerm', [t.id], 'btn-warning', 'pen', 'تعديل'], ['__delTerm', [t.id], 'btn-danger', 'trash-can', 'حذف'])
+  });
+
+  // الشجرة نفسها ليست جدولاً، فنصدّرها كقائمة فصول
+  $('tree-export').innerHTML = exportButtons();
+  bindExport($('tree-export'), () => ({
+    title: 'المراحل والصفوف والفصول', head: ['المرحلة', 'الصف', 'الفصل', 'عدد الطلاب'],
+    rows: adminState.stages.flatMap(st => adminState.grades.filter(g => g.stage_id === st.id).flatMap(g =>
+      adminState.classes.filter(c => c.grade_level_id === g.id).map(c =>
+        [st.name, g.name, c.name, adminState.students.filter(s => s.class_id === c.id).length])))
+  }));
 }
 
 function classPath(c) {
@@ -55,39 +147,31 @@ function renderAdminStats() {
 
 // -------- Terms (الترمات) --------
 let _adminTerms = [];
+let _editingTerm = null;   // الترم المفتوح للتعديل، أو null عند إضافة ترم جديد
+
 async function loadTermsAdmin() {
-  const root = $('terms-list');
-  if (!root) return;
-  const { data, error } = await _supabase.from('academic_terms').select('*').order('start_date');
-  if (error) {
-    root.innerHTML = errorHint(error);
-    return;
-  }
-  _adminTerms = data || [];
-  if (!_adminTerms.length) { root.innerHTML = emptyState('calendar-days', 'لا ترمات بعد'); return; }
-  root.innerHTML = `
-    <table class="data-table">
-      <thead><tr><th>الكود</th><th>الاسم</th><th>البداية</th><th>النهاية</th><th class="num">الأسابيع</th><th class="num">حصص/يوم</th><th>إجراء</th></tr></thead>
-      <tbody>${_adminTerms.map(t => `
-        <tr>
-          <td><span class="badge badge-primary">${esc(t.code)}</span></td>
-          <td>${esc(t.name)}</td>
-          <td>${esc(t.start_date)}</td>
-          <td>${esc(t.end_date)}</td>
-          <td class="num">${termWeeks(t).length}</td>
-          <td class="num">${t.periods_per_day}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-sm btn-warning" onclick="window.__editTerm('${t.id}')">تعديل</button>
-            <button class="btn btn-sm btn-danger" onclick="window.__delTerm('${t.id}')">حذف</button>
-          </td>
-        </tr>`).join('')}
-      </tbody>
-    </table>`;
+  try {
+    _adminTerms = await fetchTerms();
+    adminTables.terms.setRows(_adminTerms);
+  } catch (e) { adminTables.terms.message(errorHint(e)); }
+}
+
+/** يجهّز النموذج لإضافة ترم (بدون قيمة) أو لتعديل ترم موجود */
+function openTermForm(term = null) {
+  _editingTerm = term;
+  $('term-form').reset();
+  $('term-form-title').textContent = term ? `تعديل ${term.name}` : 'إضافة ترم';
+  $('term-submit').innerHTML = term ? `${icon('floppy-disk')} حفظ التعديل` : `${icon('plus')} إضافة الترم`;
+  $('term-cancel').hidden = !term;
+  if (!term) return;
+  $('term-name').value = term.name;
+  $('term-start').value = term.start_date;
+  $('term-end').value = term.end_date;
+  $('term-weeks').value = termWeeks(term).length;
+  $('term-periods').value = term.periods_per_day;
 }
 
 function bindTermsAdmin() {
-  const form = $('term-form');
-  if (!form) return;
   // عدد الأسابيع ↔ تاريخ النهاية: تعديل أحدهما يحسب الآخر
   const syncEnd = () => {
     const weeks = parseInt($('term-weeks').value);
@@ -98,10 +182,10 @@ function bindTermsAdmin() {
   $('term-end').addEventListener('change', () => {
     $('term-weeks').value = termWeeks({ start_date: $('term-start').value, end_date: $('term-end').value }).length || '';
   });
-  form.addEventListener('submit', async (e) => {
+  $('term-cancel').onclick = () => openTermForm();
+  $('term-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const row = {
-      code: $('term-code').value,
       name: $('term-name').value.trim(),
       start_date: $('term-start').value,
       end_date: $('term-end').value,
@@ -109,31 +193,27 @@ function bindTermsAdmin() {
     };
     if (!row.name || !row.start_date || !row.end_date) return toast('أكمل بيانات الترم', 'warning');
     if (row.end_date < row.start_date) return toast('تاريخ النهاية قبل البداية!', 'warning');
-    const { error } = await _supabase.from('academic_terms').upsert(row, { onConflict: 'code' });
-    if (error) return toast(error.message, 'error');
-    toast('تم حفظ الترم', 'success');
-    form.reset(); $('term-periods').value = 7;
+    const terms = _supabase.from('academic_terms');
+    const { error } = await (_editingTerm ? terms.update(row).eq('id', _editingTerm.id).select('id').single() : terms.insert(row));
+    if (error) return showError('تعذّر حفظ الترم', error);
+    toast(_editingTerm ? 'تم تعديل الترم' : 'تمت إضافة الترم', 'success');
+    openTermForm();
     loadTermsAdmin();
   });
 }
 window.__editTerm = (id) => {
-  const t = _adminTerms.find(x => String(x.id) === String(id));
-  if (!t) return;
-  $('term-code').value = t.code;
-  $('term-name').value = t.name;
-  $('term-start').value = t.start_date;
-  $('term-end').value = t.end_date;
-  $('term-weeks').value = termWeeks(t).length;
-  $('term-periods').value = t.periods_per_day;
+  openTermForm(_adminTerms.find(t => String(t.id) === String(id)));
   $('term-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  toast('عدّل البيانات ثم اضغط حفظ', 'info', 2000);
+  $('term-name').focus({ preventScroll: true });
 };
 window.__delTerm = async (id) => {
-  const ok = await confirmDialog('حذف الترم؟', 'سجلات الحضور لن تُحذف، لكن الترم لن يظهر في صفحة الحضور.');
+  const term = _adminTerms.find(t => String(t.id) === String(id));
+  const ok = await confirmDialog(`حذف ${term.name}؟`, 'سجلات الحضور تبقى محفوظة، لكن أسابيع هذا الترم لن تظهر في صفحة الحضور. الترم الذي فيه درجات لا يُحذف.');
   if (!ok) return;
   const { error } = await _supabase.from('academic_terms').delete().eq('id', id);
-  if (error) return toast(error.message, 'error');
-  toast('تم الحذف', 'success');
+  if (error) return showError('تعذّر حذف الترم', error);
+  toast('تم حذف الترم', 'success');
+  if (_editingTerm === term) openTermForm();
   loadTermsAdmin();
 };
 
@@ -154,19 +234,22 @@ async function loadAllAdminData() {
   adminState.grades   = grades.data   || [];
   adminState.classes  = classes.data  || [];
   adminState.subjects = subjects.data || [];
-  adminState.teachers = (profiles.data || []).filter(p => p.role === 'teacher' || p.role === 'employee');
+  adminState.staff    = (profiles.data || []).filter(p => p.role !== 'developer');
+  adminState.teachers = adminState.staff.filter(p => p.role !== 'admin');
   adminState.students = students;
 
   renderStagesTree();
-  renderSubjectsList();
-  renderTeachersList();
-  renderStudentsList();
+  adminTables.subjects.setRows(adminState.subjects);
+  adminTables.staff.setRows(adminState.staff);
+  adminTables.students.setRows(adminState.students);
   fillAdminSelects();
   renderAdminStats();
   await renderAssignments();
 }
 
 function fillAdminSelects() {
+  // الموظف لا يمنح دور المدير
+  if (Access.profile.role === 'employee') $('teacher-role').querySelector('[value=admin]')?.remove();
   const gradesWithPath = adminState.grades.map(g => {
     const s = adminState.stages.find(x => String(x.id) === String(g.stage_id));
     return { id: g.id, name: `${s ? s.name + ' / ' : ''}${g.name} (#${g.id})` };
@@ -186,7 +269,7 @@ function fillAdminSelects() {
 
   fillSelect($('assign-subject'), adminState.subjects, { placeholder: 'اختر المادة' });
   fillSelect($('assign-teacher'),
-    adminState.teachers.map(t => ({ id: t.id, name: t.full_name || t.email })),
+    adminState.teachers.filter(AccountsTable.isOn).map(t => ({ id: t.id, name: t.full_name || t.email })),
     { placeholder: 'اختر المدرس' });
 
   fillSelect($('gv-class'), classesWithPath, { placeholder: 'كل الفصول' });
@@ -315,93 +398,34 @@ function bindAdminForms() {
   });
 }
 
-// -------- Subjects List --------
-function renderSubjectsList() {
-  const root = $('subjects-list');
-  if (!root) return;
-  if (!adminState.subjects.length) { root.innerHTML = '<p class="muted">لا مواد بعد.</p>'; return; }
-  root.innerHTML = adminState.subjects.map(s => `
-    <div class="row-item">
-      <span>${esc(s.name)} <small class="muted">(اختبار: ${s.max_score} / غياب: ${s.absence_max_score ?? 0} / مشاركة: ${s.participation_max_score}) #${s.id}</small></span>
-      <div style="display:flex; gap:4px;">
-        <button class="btn btn-sm btn-warning" onclick="window.__editSubject('${s.id}')">تعديل</button>
-        <button class="btn btn-sm btn-danger" onclick="window.__delSubject('${s.id}')">حذف</button>
-      </div>
-    </div>
-  `).join('');
-}
+// -------- المواد --------
 window.__delSubject = async (id) => { await delRow('subjects', id, 'المادة'); };
 
-// -------- Teachers List --------
-function renderTeachersList() {
-  const root = $('teachers-list');
-  if (!root) return;
-  if (!adminState.teachers.length) { root.innerHTML = '<p class="muted">لا مدرسين بعد.</p>'; return; }
-  root.innerHTML = adminState.teachers.map(t => `
-    <div class="row-item">
-      <span>${esc(t.full_name)} <small class="muted">${esc(t.email || '')} — ${esc(t.role)}</small></span>
-      <div style="display:flex; gap:4px;">
-        <button class="btn btn-sm btn-warning" onclick="window.__editTeacher('${t.id}')">تعديل</button>
-        <button class="btn btn-sm btn-danger" onclick="window.__delTeacher('${t.id}')">حذف</button>
-      </div>
-    </div>
-  `).join('');
-}
-window.__delTeacher = async (id) => {
-  const ok = await confirmDialog('حذف المدرس؟', 'سيتم حذفه من النظام (لن يُحذف من Auth). متأكد؟', 'نعم، احذف');
-  if (!ok) return;
-  loadingDialog('جاري الحذف...', '');
-  const { error } = await _supabase.from('profiles').delete().eq('id', id);
-  await closeDialog();
-  if (error) return showError('فشل الحذف', error);
-  toast('تم الحذف', 'success');
-  await loadAllAdminData();
-};
-
-/** ينشئ حساباً ثم يحدد دوره. كل حساب يبدأ "مدرس" والإدارة وحدها ترفع الدور. */
-async function createAccount({ full_name, email, password, role }) {
-  const { data, error } = await _signupClient.auth.signUp({ email, password, options: { data: { full_name } } });
-  if (error) throw error;
-  if (!data.user) throw new Error('فشل إنشاء الحساب');
-  if (role !== 'teacher') {
-    const { error: roleErr } = await _supabase.from('profiles').update({ role }).eq('id', data.user.id).select('id').single();
-    if (roleErr) throw new Error(`تم إنشاء الحساب كمدرس، وتعذّر تغيير الدور: ${roleErr.message}`);
-  }
-}
-
-function bindTeacherCreation() {
+// -------- الموظفون والمدرسون --------
+function bindStaffForm() {
   const form = $('teacher-form');
-  if (!form) return;
+  const phone = Phone.attach($('teacher-phone'));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const full_name = $('teacher-name').value.trim();
-    const email = $('teacher-email').value.trim();
-    const password = $('teacher-password').value || 'ChangeMe@123';
-    const role = $('teacher-role').value || 'teacher';
-    if (!full_name || !email) return toast('اكتب الاسم والإيميل', 'warning');
-
+    const account = {
+      full_name: $('teacher-name').value.trim(),
+      email: $('teacher-email').value.trim(),
+      password: $('teacher-password').value || 'ChangeMe@123',
+      role: $('teacher-role').value
+    };
+    if (!account.full_name || !account.email) return toast('اكتب الاسم والإيميل', 'warning');
+    if (!phone.isValid()) return toast('رقم الجوال غير صحيح للدولة المختارة', 'warning');
     loadingDialog('جاري إنشاء الحساب...', 'قد يأخذ ثانية');
     try {
-      await createAccount({ full_name, email, password, role });
+      await createAccount({ ...account, phone: phone.value() });
       await closeDialog();
     } catch (err) {
       await closeDialog();
       return showError('فشل الإنشاء', err);
     }
-
-    Swal2.fire({
-      icon: 'success',
-      title: 'تم إنشاء الحساب',
-      html: `<div style="text-align:right;">
-        <p><b>الاسم:</b> ${esc(full_name)}</p>
-        <p><b>الإيميل:</b> ${esc(email)}</p>
-        <p><b>كلمة المرور:</b> <code>${esc(password)}</code></p>
-      </div>`,
-      confirmButtonText: 'تم',
-      customClass: { popup: 'swal-rtl' }
-    });
     form.reset();
-    $('teacher-password').value = '';
+    phone.clear();
+    showCredentials(account);
     await loadAllAdminData();
   });
 }
@@ -443,32 +467,16 @@ function renderAssignClasses() {
 }
 
 async function renderAssignments() {
-  const root = $('assign-list');
   const [subj, cls] = await Promise.all([
     _supabase.from('teacher_subjects').select('teacher_id, subject_id, profiles(full_name, email), subjects(name)'),
     _supabase.from('teacher_class_subjects').select('teacher_id, subject_id, class_id')
   ]);
-  if (subj.error || cls.error) { root.innerHTML = errorHint(subj.error || cls.error); return; }
+  if (subj.error || cls.error) return adminTables.assignments.message(errorHint(subj.error || cls.error));
   _assignments = subj.data.map(a => ({
     ...a, classIds: cls.data.filter(c => c.teacher_id === a.teacher_id && c.subject_id === a.subject_id).map(c => c.class_id)
   }));
   renderAssignClasses();
-  if (!_assignments.length) { root.innerHTML = emptyState('link', 'لا إسنادات بعد'); return; }
-  root.innerHTML = `
-    <table class="data-table">
-      <thead><tr><th>المدرس</th><th>المادة</th><th>الفصول</th><th>إجراء</th></tr></thead>
-      <tbody>${_assignments.map(a => `
-        <tr>
-          <td>${esc(a.profiles?.full_name || a.profiles?.email || '')}</td>
-          <td>${esc(a.subjects?.name || '')}</td>
-          <td><div class="chips">${adminState.classes.filter(c => a.classIds.includes(c.id)).map(c => `<span class="chip">${esc(classPath(c))}</span>`).join('')
-            || `<span class="badge badge-warning">${icon('triangle-exclamation')} لم تُحدد فصول — لا يرى المدرس أي طلاب</span>`}</div></td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-sm btn-warning" onclick="window.__editAssign('${a.teacher_id}','${a.subject_id}')">الفصول</button>
-            <button class="btn btn-sm btn-danger" onclick="window.__delAssign('${a.teacher_id}','${a.subject_id}')">فك</button>
-          </td>
-        </tr>`).join('')}</tbody>
-    </table>`;
+  adminTables.assignments.setRows(_assignments);
 }
 window.__editAssign = (t, s) => {
   $('assign-teacher').value = t;
@@ -485,41 +493,7 @@ window.__delAssign = async (t, s) => {
   renderAssignments();
 };
 
-// -------- Students List --------
-function renderStudentsList() {
-  const root = $('students-list');
-  if (!root) return;
-  if (!adminState.students.length) { root.innerHTML = emptyState('user-graduate', 'لا طلاب بعد'); return; }
-  const classMap = Object.fromEntries(adminState.classes.map(c => [String(c.id), c]));
-  const q = ($('students-search')?.value || '').trim();
-  const list = q
-    ? adminState.students.filter(s =>
-        (s.full_name || '').includes(q) || (classMap[String(s.class_id)]?.name || '').includes(q) || String(s.national_id || '').includes(q) ||
-        (s.student_phone || '').includes(q) || (s.guardian_phone || '').includes(q))
-    : adminState.students;
-  if (!list.length) { root.innerHTML = emptyState('magnifying-glass', 'لا نتائج مطابقة للبحث'); return; }
-  root.innerHTML = `
-    <table class="data-table">
-      <thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>جوال الطالب</th><th>جوال ولي الأمر</th><th>إجراء</th></tr></thead>
-      <tbody>
-        ${list.map(s => `
-          <tr>
-            <td>${s.id}</td>
-            <td>${StudentCard.link(s.id, s.full_name)}</td>
-            <td>${esc(classMap[String(s.class_id)]?.name || '')} <small class="muted">#${s.class_id}</small></td>
-            <td>${Phone.html(s.student_phone)}</td>
-            <td>${Phone.html(s.guardian_phone)}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn btn-sm btn-secondary" onclick="window.__transferStudent('${s.id}')">${icon('right-left')} نقل</button>
-              <button class="btn btn-sm btn-warning" onclick="window.__editStudent('${s.id}')">تعديل</button>
-              <button class="btn btn-sm btn-danger" onclick="window.__delStudent('${s.id}')">حذف</button>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
-}
+// -------- الطلاب --------
 window.__delStudent = async (id) => { await delRow('students', id, 'الطالب'); };
 
 function bindStudentForm() {
@@ -535,9 +509,8 @@ function bindStudentForm() {
     if (!full_name || !class_id) return toast('اكتب الاسم واختر الفصل', 'warning');
     if (!phones.student_phone.isValid()) return toast('جوال الطالب غير صحيح للدولة المختارة', 'warning');
     if (!phones.guardian_phone.isValid()) return toast('جوال ولي الأمر غير صحيح للدولة المختارة', 'warning');
-    const prof = await getCurrentProfile();
     const { error } = await _supabase.from('students').insert({
-      full_name, class_id, national_id, created_by: prof?.id,
+      full_name, class_id, national_id, created_by: Access.profile.id,
       student_phone: phones.student_phone.value(), guardian_phone: phones.guardian_phone.value()
     });
     if (error) return showError('فشل إضافة الطالب', error);
@@ -554,98 +527,27 @@ function bindGradesView() {
 }
 
 async function loadGradesView() {
-  const tbody = $('gv-tbody');
-  if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="9">جاري التحميل...</td></tr>';
-
-  let q = _supabase.from('grades').select(`
-    id, score, absence_score, participation_score, total_score, term, updated_at,
-    students(full_name, class_id),
-    subjects(name),
-    classes(name),
-    profiles(full_name, email)
-  `).order('updated_at', { ascending: false }).limit(500);
-
-  const cls = $('gv-class').value;
-  const sub = $('gv-subject').value;
-  if (cls) q = q.eq('class_id', cls);
-  if (sub) q = q.eq('subject_id', sub);
-
-  const { data, error } = await q;
-  if (error) { tbody.innerHTML = `<tr><td colspan="9">خطأ: ${esc(error.message)}</td></tr>`; return; }
-  if (!data.length) { tbody.innerHTML = '<tr><td colspan="9">لا بيانات</td></tr>'; return; }
-
-  tbody.innerHTML = data.map(g => `
-    <tr>
-      <td>${esc(g.students?.full_name || '')}</td>
-      <td>${esc(g.classes?.name || '')}</td>
-      <td>${esc(g.subjects?.name || '')}</td>
-      <td>${esc(termLabel(g.term))}</td>
-      <td class="num">${g.score ?? ''}</td>
-      <td class="num">${g.absence_score ?? ''}</td>
-      <td class="num">${g.participation_score ?? ''}</td>
-      <td class="num"><b>${g.total_score ?? ''}</b></td>
-      <td>${esc(g.profiles?.full_name || g.profiles?.email || '')}</td>
-    </tr>
-  `).join('');
+  const table = adminTables.grades;
+  table.message(emptyState('spinner', 'جاري التحميل...'));
+  try {
+    table.setRows(await fetchAllRows(() => {
+      let q = _supabase.from('grades')
+        .select('id, class_id, score, absence_score, participation_score, total_score, term, students(full_name), subjects(name), profiles(full_name, email)')
+        .order('updated_at', { ascending: false }).order('id');
+      if ($('gv-class').value) q = q.eq('class_id', $('gv-class').value);
+      if ($('gv-subject').value) q = q.eq('subject_id', $('gv-subject').value);
+      return q;
+    }));
+  } catch (e) { table.message(errorHint(e)); }
 }
 
 // ============================ EDIT ITEMS ============================
-async function editItem({ table, id, title, fields }) {
-  const html = fields.map((f, i) => `
-    <div class="form-group">
-      <label for="swal-f-${i}">${f.label}</label>
-      ${f.type === 'select'
-        ? `<select id="swal-f-${i}" class="form-control">
-            ${f.options.map(o => `<option value="${o.value}" ${String(f.value) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
-          </select>`
-        : `<input id="swal-f-${i}" class="form-control" type="${f.type || 'text'}" placeholder=" "
-            value="${esc(f.value ?? '')}" ${f.type === 'tel' ? 'dir="ltr"' : ''} min="${f.min ?? ''}" max="${f.max ?? ''}">`}
-    </div>
-  `).join('');
-
-  const phones = {};
-  const r = await Swal2.fire({
-    title,
-    html,
-    didOpen: () => fields.forEach((f, i) => { if (f.type === 'tel') phones[f.key] = Phone.attach($(`swal-f-${i}`)); }),
-    showCancelButton: true,
-    confirmButtonText: `${icon('floppy-disk')} حفظ`,
-    cancelButtonText: 'إلغاء',
-    confirmButtonColor: BRAND,
-    cancelButtonColor: '#64748b',
-    customClass: { popup: 'swal-rtl' },
-    preConfirm: () => {
-      const values = {};
-      for (const [i, f] of fields.entries()) {
-        if (phones[f.key] && !phones[f.key].isValid()) {
-          Swal2.showValidationMessage(`${f.label}: الرقم غير صحيح للدولة المختارة`);
-          return false;
-        }
-        values[f.key] = phones[f.key] ? phones[f.key].value() : $(`swal-f-${i}`).value.trim();
-      }
-      return values;
-    }
-  });
-
-  if (!r.isConfirmed) return;
-
-  loadingDialog('جاري الحفظ...', '');
-  const { error } = await _supabase.from(table).update(r.value).eq('id', id);
-  await closeDialog();
-
-  if (error) {
-    Swal2.fire({ icon: 'error', title: 'فشل', text: error.message, customClass: { popup: 'swal-rtl' } });
-    return;
-  }
-  toast('تم التعديل', 'success');
-  await loadAllAdminData();
-}
+const editAdminItem = (options) => editItem({ ...options, onSaved: loadAllAdminData });
 
 window.__editStage = async (id) => {
   const s = adminState.stages.find(x => String(x.id) === String(id));
   if (!s) return;
-  await editItem({
+  await editAdminItem({
     table: 'stages', id, title: 'تعديل المرحلة',
     fields: [
       { key: 'name', label: 'اسم المرحلة', value: s.name },
@@ -657,7 +559,7 @@ window.__editStage = async (id) => {
 window.__editGrade = async (id) => {
   const g = adminState.grades.find(x => String(x.id) === String(id));
   if (!g) return;
-  await editItem({
+  await editAdminItem({
     table: 'grade_levels', id, title: 'تعديل الصف',
     fields: [
       { key: 'name', label: 'اسم الصف', value: g.name },
@@ -669,7 +571,7 @@ window.__editGrade = async (id) => {
 window.__editClass = async (id) => {
   const c = adminState.classes.find(x => String(x.id) === String(id));
   if (!c) return;
-  await editItem({
+  await editAdminItem({
     table: 'classes', id, title: 'تعديل الفصل',
     fields: [{ key: 'name', label: 'اسم الفصل', value: c.name }]
   });
@@ -678,7 +580,7 @@ window.__editClass = async (id) => {
 window.__editSubject = async (id) => {
   const s = adminState.subjects.find(x => String(x.id) === String(id));
   if (!s) return;
-  await editItem({
+  await editAdminItem({
     table: 'subjects', id, title: 'تعديل المادة',
     fields: [
       { key: 'name', label: 'اسم المادة', value: s.name },
@@ -689,28 +591,11 @@ window.__editSubject = async (id) => {
   });
 };
 
-window.__editTeacher = async (id) => {
-  const t = adminState.teachers.find(x => String(x.id) === String(id));
-  if (!t) return;
-  await editItem({
-    table: 'profiles', id, title: 'تعديل المدرس',
-    fields: [
-      { key: 'full_name', label: 'الاسم', value: t.full_name },
-      { key: 'role', label: 'الدور', type: 'select', value: t.role,
-        options: [
-          { value: 'teacher', label: 'مدرس' },
-          { value: 'employee', label: 'موظف' },
-          { value: 'admin', label: 'مدير' }
-        ]}
-    ]
-  });
-};
-
 window.__editStudent = async (id) => {
   const s = adminState.students.find(x => String(x.id) === String(id));
   if (!s) return;
   const classesOptions = adminState.classes.map(c => ({ value: c.id, label: `${classPath(c)} (#${c.id})` }));
-  await editItem({
+  await editAdminItem({
     table: 'students', id, title: 'تعديل الطالب',
     fields: [
       { key: 'full_name', label: 'الاسم', value: s.full_name },

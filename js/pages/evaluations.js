@@ -11,10 +11,8 @@ class EvaluationsPage {
   constructor() { this.weeks = []; this.token = 0; this.dirty = false; }
 
   async init() {
-    if (!await requireAuth()) return;
-    const profile = await getCurrentProfile();
-    if (!profile) { window.location.href = 'login.html'; return; }
-    setupShell(profile);
+    const profile = await openPage();
+    if (!profile) return;
 
     this.picker = new ClassPicker({
       ids: { stage: 'ev-stage', grade: 'ev-grade', cls: 'ev-class', subject: 'ev-subject' },
@@ -41,6 +39,8 @@ class EvaluationsPage {
       this.week = $('ev-week').value;
       this.load();
     };
+    $('ev-export').innerHTML = exportButtons();
+    bindExport($('ev-export'), () => this.exportTable());
     $('ev-save').onclick = () => this.save();
     const area = $('ev-area');
     area.addEventListener('click', (e) => { const star = e.target.closest('[data-star]'); if (star) this.onStar(star); });
@@ -73,6 +73,18 @@ class EvaluationsPage {
     } catch (e) {
       if (token === this.token) area.innerHTML = errorHint(e);
     }
+  }
+
+  exportTable() {
+    const rows = [...document.querySelectorAll('#ev-area tr[data-sid]')].map(tr => [
+      tr.querySelector('[data-student]').textContent.trim(),
+      ...Object.keys(EVAL_CRITERIA).map(k => Number(tr.querySelector(`.stars[data-key="${k}"]`).dataset.value) || null),
+      tr.querySelector('.ev-comment').value
+    ]);
+    return {
+      title: 'التقييم الأسبوعي', head: ['الطالب', ...Object.values(EVAL_CRITERIA), 'تعليق المعلم'], rows,
+      meta: [['الفصل', this.picker.className], ['المادة', this.picker.subject?.name || ''], ['الأسبوع', $('ev-week').selectedOptions[0]?.text || '']]
+    };
   }
 
   static starsHtml(key, value, label) {
