@@ -2,3 +2,4 @@ integrations
 database
 dev
 *.txt
+!robots.txt
