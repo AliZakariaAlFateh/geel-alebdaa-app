@@ -28,6 +28,9 @@ class AttendancePage {
   async init() {
     this.profile = await openPage();
     if (!this.profile) return;
+    // الموظف الممنوح «الاطلاع على رصد المعلم» يرى الجدول والحصص كما يراها المعلم بدون أي تعديل
+    this.readOnly = !can('attendance');
+    this.canView = can('attendance') || can('attendance_view');
     // من يملك صلاحية واحدة فقط (الرصد أو التقارير) يرى تبويبها وحده
     if (!can('reports')) document.querySelector('[data-tab=report]').hidden = true;
     this.staff = isStaff(this.profile);
@@ -47,16 +50,26 @@ class AttendancePage {
 
     this.terms = await fetchTerms();
     fillSelect($('at-term'), this.terms, { placeholder: 'اختر الترم' });
-    this.term = currentTerm(this.terms);
+    // رابط من صفحة المتابعة: فصل ومادة ويوم، وحصة اختيارية
+    const link = Object.fromEntries(new URLSearchParams(location.search));
+    if (link.class) this.picker.show(link.class, link.subject);
+    this.term = this.terms.find(t => link.date >= t.start_date && link.date <= t.end_date) || currentTerm(this.terms);
     if (this.term) $('at-term').value = this.term.id;
 
     this.reports = new AttendanceReports(this);
     this.bind();
-    this.setTerm();
-    if (!can('attendance')) {
+    if (this.readOnly) this.setReadOnly();
+    await this.setTerm(link.date);
+    if (this.canView && link.period && this.slots.has(`${link.date}|${link.period}`)) await this.openSlot(link.date, Number(link.period));
+    if (!this.canView) {
       document.querySelector('[data-tab=week]').hidden = true;
       document.querySelector('[data-tab=report]').click();
     }
+  }
+
+  setReadOnly() {
+    document.querySelectorAll('[data-all-status], #roll-save, #roll-clear').forEach(b => { b.hidden = true; });
+    $('wk-legend-hint').textContent = 'للاطلاع فقط — اضغط على أي حصة مرصودة لعرضها';
   }
 
   bind() {
@@ -79,7 +92,7 @@ class AttendancePage {
     $('roll-clear').onclick = () => this.clearRoll();
     document.querySelectorAll('[data-all-status]').forEach(b => { b.onclick = () => this.setAllStatus(b.dataset.allStatus); });
     $('roll-area').addEventListener('change', (e) => this.onRollChange(e));
-    $('roll-area').addEventListener('input', () => { this.dirty = true; });
+    $('roll-area').addEventListener('input', () => { this.dirty = !this.readOnly; });
     StudentCard.bind($('roll-area'), () => this.picker.subjectId);
     $('roll-export').innerHTML = exportButtons();
     bindExport($('roll-export'), () => this.rollTable());
@@ -95,17 +108,18 @@ class AttendancePage {
     this.reports?.onSelectionChange();
   }
 
-  setTerm() {
+  /** date (اختياري): يفتح الأسبوع الذي فيه هذا اليوم */
+  setTerm(date) {
     // الأسابيع القادمة لا تُفتح للرصد: القائمة تنتهي بالأسبوع الحالي
     const all = termWeeks(this.term), today = todayISO();
-    this.weeks = all.filter(w => w.from <= today);
+    this.weeks = all.filter(w => w.start <= today);
     this.weekCount = all.length;
-    this.weekIdx = currentWeekIndex(this.weeks);
+    this.weekIdx = date ? Math.max(0, this.weeks.filter(w => w.start <= date).length - 1) : currentWeekIndex(this.weeks);
     $('wk-select').innerHTML = this.weeks.map((w, i) =>
       `<option value="${i}">الأسبوع ${w.index} — ${fmtShort(w.days[0])}</option>`).join('');
     this.closeRoll();
-    this.loadWeek();
     this.reports.onTermChange();
+    return this.loadWeek();
   }
 
   async gotoWeek(i) {
@@ -119,24 +133,25 @@ class AttendancePage {
     const w = this.weeks[this.weekIdx];
     $('wk-label').textContent = w ? `الأسبوع ${w.index} من ${this.weekCount}` : '—';
     $('wk-range').textContent = w
-      ? `${fmtShort(w.days[0])} – ${fmtShort(w.days[4])} • ${fmtHijriShort(w.days[0])} – ${fmtHijri(w.days[4])}` : '';
+      ? `${fmtShort(w.days[0])} – ${fmtShort(w.days.at(-1))} • ${fmtHijriShort(w.days[0])} – ${fmtHijri(w.days.at(-1))}` : '';
     $('wk-select').value = String(this.weekIdx);
     $('wk-prev').disabled = this.weekIdx <= 0;
     $('wk-next').disabled = this.weekIdx >= this.weeks.length - 1;
   }
 
-  /** الجمعة والسبت: لا حصص اليوم، والمتاح هو تعديل ما مضى */
+  /** يوم الإجازة: لا حصص اليوم، والمتاح هو تعديل ما مضى */
   renderDayHint() {
     const now = new Date();
-    const isWeekend = !SCHOOL_DAYS.includes(now.getDay());
-    $('wk-hint').hidden = !isWeekend || !this.weeks.length;
-    if (!isWeekend) return;
-    const sunday = addDays(now, 7 - now.getDay());
-    const next = toISO(sunday) <= this.term?.end_date ? ` رصد الأسبوع القادم يفتح يوم الأحد ${fmtShort(sunday)}.` : '';
-    $('wk-hint').innerHTML = `${icon('circle-info')} اليوم ${DAY_NAMES[now.getDay()]} إجازة ولا يوجد رصد.${next} المعروض أسبوع سابق ويمكنك تعديله.`;
+    const isOff = !termDays(this.term).includes(now.getDay());
+    $('wk-hint').hidden = !isOff || !this.weeks.length || this.readOnly;
+    if (!isOff) return;
+    const next = nextSchoolDay(this.term);
+    $('wk-hint').innerHTML = `${icon('circle-info')} اليوم ${DAY_NAMES[now.getDay()]} إجازة ولا يوجد رصد.`
+      + `${next ? ` الرصد القادم يفتح يوم ${DAY_NAMES[next.getDay()]} ${fmtShort(next)}.` : ''} المعروض أيام سابقة ويمكنك تعديلها.`;
   }
 
   async loadWeek() {
+    if (!this.canView) return;   // تبويب الجدول مخفي
     const wrap = $('week-grid-wrap');
     const w = this.weeks[this.weekIdx];
     this.renderWeekBar();
@@ -190,10 +205,12 @@ class AttendancePage {
       return `<button class="slot done${s.absent ? ' has-absent' : ''}${selected}" ${attrs} title="${esc(s.teacher_name || '')}">
         <span class="slot-subj">${esc(s.subject_name || 'بدون مادة')}</span>
         <span class="slot-counts"><span class="c-p">${icon('check')} ${s.present + s.excused}</span><span class="c-a">${icon('xmark')} ${s.absent}</span>${s.late ? `<span class="c-l">${icon('clock')} ${s.late}</span>` : ''}</span>
+        ${this.staff ? `<small>${esc(s.teacher_name || '')}</small>` : ''}
       </button>`;
     }
     if (date < this.term.start_date || date > this.term.end_date) return '<button class="slot disabled" disabled>خارج الترم</button>';
     if (date > today) return '<button class="slot disabled" disabled title="لا يمكن رصد يوم قادم">—</button>';
+    if (this.readOnly) return '<button class="slot disabled" disabled>لم تُرصد</button>';
     return `<button class="slot${selected}" ${attrs}>${icon('plus')} رصد</button>`;
   }
 
@@ -221,7 +238,7 @@ class AttendancePage {
     this.renderGrid();
     const d = parseISO(date);
     $('roll-card').style.display = '';
-    $('roll-title').textContent = `رصد ${DAY_NAMES[d.getDay()]} — الحصة ${period}`;
+    $('roll-title').textContent = `رصد ${DAY_NAMES[d.getDay()]} — الحصة ${period}${this.readOnly ? ' (للاطلاع)' : ''}`;
     $('roll-date').textContent = fmtBoth(d);
     $('roll-clear').disabled = !recorded;
     $('roll-area').innerHTML = emptyState('spinner', 'جاري تحميل الطلاب...');
@@ -255,6 +272,7 @@ class AttendancePage {
         </tr></thead>
         <tbody>${students.map((s, i) => this.rollRowHtml(s, i)).join('')}</tbody>
       </table>`;
+    if (this.readOnly) area.querySelectorAll('input').forEach(el => { el.disabled = true; el.placeholder = ''; });
     this.updateSummary();
   }
 

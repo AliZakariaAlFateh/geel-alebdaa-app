@@ -84,4 +84,19 @@ select st.id, t.subject_id, t.class_id, t.teacher_id, current_date - extract(dow
        3 + st.id % 3, 2 + st.id % 4, 3 + (st.id * 2) % 3, 1 + st.id % 5
 from public.teacher_class_subjects t join public.students st on st.class_id = t.class_id;
 
+-- المصروفات والواتساب مفعّلتان هنا للتجربة. سنة بأربع دفعات، ونصف الطلاب سددوا جزءاً أو الكل
+update public.role_permissions set allowed = true where role = 'admin' and permission in ('fees', 'whatsapp');
+insert into public.school_years (name, start_date, end_date, is_current) values ('السنة التجريبية', current_date - 60, current_date + 240, true);
+insert into public.fee_plans (year_id, grade_level_id, amount)
+select y.id, g.id, 8000 + 1000 * row_number() over (order by g.id) from public.school_years y, public.grade_levels g;
+insert into public.fee_installments (year_id, number, name, percent, due_date)
+select y.id, i.n, i.name, 25, current_date + i.after
+from public.school_years y, (values (1, 'الدفعة الأولى', -50), (2, 'الدفعة الثانية', 20), (3, 'الدفعة الثالثة', 90), (4, 'الدفعة الرابعة', 160)) i(n, name, after);
+select public.sync_student_fees();
+update public.student_fees set discount_amount = 500, discount_reason = 'خصم أخوة' where student_id % 9 = 0;
+insert into public.fee_payments (student_fee_id, amount, paid_on, method, created_by)
+select b.fee_id, case when b.student_id % 4 = 0 then b.net else round(b.net / 4) end, current_date - (b.student_id % 50)::int,
+       (array['cash', 'card', 'transfer'])[1 + b.student_id % 3], (select id from public.profiles where email = 'employee@dev.test')
+from public.fee_balances() b where b.student_id % 2 = 0;
+
 commit;

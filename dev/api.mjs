@@ -1,6 +1,6 @@
 // api.mjs — نفس عناوين Supabase التي يستخدمها الموقع (Auth + REST) فوق القاعدة المحلية.
 // يدعم ما يستخدمه هذا المشروع فقط، وليس كل إمكانيات Supabase. للتطوير على جهازك فقط.
-import { checkPassword, createUser } from './database.mjs';
+import { createUser, setPassword, verifyPassword } from './database.mjs';
 
 const OPERATORS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 const RESERVED = ['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'];
@@ -40,13 +40,13 @@ async function auth(db, req) {
     expires_at: Math.floor(Date.now() / 1000) + 604800, user: { id, email, aud: 'authenticated', user_metadata: raw_user_meta_data || {} }
   });
   const find = async (column, value) =>
-    (await db.query(`select id, email, password_hash, raw_user_meta_data from auth.users where ${column} = $1`, [value])).rows[0];
+    (await db.query(`select id, email, password_hash, encrypted_password, raw_user_meta_data from auth.users where ${column} = $1`, [value])).rows[0];
 
   switch (req.pathname.slice('/auth/v1/'.length)) {
     case 'token': {
       const refresh = req.params.get('grant_type') === 'refresh_token';
       const user = refresh ? await find('id', req.body.refresh_token) : await find('email', String(req.body.email).trim().toLowerCase());
-      if (!user || (!refresh && !checkPassword(req.body.password, user.password_hash))) {
+      if (!user || (!refresh && !await verifyPassword(db, user, req.body.password))) {
         return { status: 400, body: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } };
       }
       return { status: 200, body: session(user) };
@@ -61,6 +61,7 @@ async function auth(db, req) {
       const user = userIdOf(req) && await find('id', userIdOf(req));
       if (!user) return { status: 401, body: { code: 401, msg: 'Unauthorized' } };
       if (req.method === 'PUT') {
+        if (req.body.password) await setPassword(db, user.id, req.body.password);
         user.raw_user_meta_data = { ...user.raw_user_meta_data, ...req.body.data };
         await db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [user.id, user.raw_user_meta_data]);
       }

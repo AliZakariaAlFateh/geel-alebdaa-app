@@ -13,9 +13,12 @@ class SettingsPanel {
     this.canSync = ['developer', 'admin'].includes(Access.profile.role);
     $('face-sync-card').hidden = !this.canSync;
     $('face-key-btn').onclick = () => this.createKey();
+    if (this.canSync) { this.branding = new BrandingPanel(); this.days = new SchoolDaysPanel(); }
   }
 
   async load() {
+    this.branding?.load();
+    this.days?.load();
     try {
       const cfg = await fetchSettings();
       SETTINGS_FIELDS.forEach(k => { $(`set-${k}`).value = typeof cfg[k] === 'number' ? String(Number(cfg[k])) : cfg[k]; });
@@ -78,5 +81,81 @@ class SettingsPanel {
       });
       await this.loadSyncStatus();
     } catch (e) { showError('فشل إنشاء المفتاح', e); }
+  }
+}
+
+// ---------------- هوية المؤسسة (المدير والمطوّر) ----------------
+class BrandingPanel {
+  constructor() {
+    $('branding-card').hidden = false;
+    $('brand-upload').onclick = () => this.pickLogo();
+    $('brand-reset').onclick = () => this.setLogo(null);
+    $('branding-form').onsubmit = (e) => { e.preventDefault(); this.save(); };
+  }
+
+  async load() {
+    await Brand.load();
+    $('brand-name').value = Brand.name;
+    $('brand-certificate').value = Brand.certificateName;
+    this.setLogo(Brand.data.logo);
+  }
+
+  setLogo(logo) {
+    this.logo = logo;
+    $('brand-preview').src = logo || Brand.DEFAULT_LOGO;
+    $('brand-reset').hidden = !logo;
+  }
+
+  async pickLogo() {
+    const file = await ImageFile.pick();
+    if (!file) return;
+    try { this.setLogo(await ImageFile.shrink(file, { size: 512, maxChars: 400000 })); } catch (e) { return showError('تعذّر استخدام الصورة', e); }
+    toast('راجع المعاينة ثم اضغط حفظ الهوية', 'info');
+  }
+
+  async save() {
+    const row = { name: $('brand-name').value.trim(), certificate_name: $('brand-certificate').value.trim(), logo: this.logo };
+    if (!row.name || !row.certificate_name) return toast('اكتب اسم المؤسسة', 'warning');
+    const { error } = await _supabase.from('branding').update({ ...row, updated_at: new Date().toISOString() }).eq('id', 1).select('id').single();
+    if (error) return showError('تعذّر حفظ الهوية', error);
+    Brand.set(row);
+    toast('تم حفظ الهوية', 'success');
+  }
+}
+
+// ---------------- أيام الدراسة لكل ترم (المدير والمطوّر) ----------------
+class SchoolDaysPanel {
+  static ORDER = [6, 0, 1, 2, 3, 4, 5];   // السبت أولاً
+
+  constructor() {
+    $('days-card').hidden = false;
+    $('days-save').onclick = () => this.save();
+  }
+
+  async load() {
+    try { this.terms = await fetchTerms(); } catch (e) { $('days-table').innerHTML = errorHint(e); return; }
+    $('days-save').hidden = !this.terms.length;
+    $('days-table').innerHTML = !this.terms.length ? emptyState('calendar-days', 'أضف الترمات أولاً من تبويب «الترمات والحصص»')
+      : `<table class="data-table perm-table"><thead><tr><th>الترم</th>${SchoolDaysPanel.ORDER.map(d => `<th class="num">${DAY_NAMES[d]}</th>`).join('')}</tr></thead>
+        <tbody>${this.terms.map(t => `<tr data-term="${t.id}"><td><b>${esc(t.name)}</b><small class="muted row-sub">${fmtShort(parseISO(t.start_date))} – ${fmtShort(parseISO(t.end_date))}</small></td>
+          ${SchoolDaysPanel.ORDER.map(d => `<td class="num"><input type="checkbox" class="chk" value="${d}" ${termDays(t).includes(d) ? 'checked' : ''}
+            aria-label="${DAY_NAMES[d]} — ${esc(t.name)}"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+
+  async save() {
+    const changed = this.terms.map(t => ({
+      ...t, days: [...document.querySelectorAll(`#days-table [data-term="${t.id}"] input:checked`)].map(i => Number(i.value)).sort()
+    })).filter(t => String(t.days) !== String([...termDays(t)].sort()));
+    if (!changed.length) return toast('لا يوجد تغيير', 'info');
+    if (changed.some(t => !t.days.length)) return toast('اختر يوماً واحداً على الأقل لكل ترم', 'warning');
+    const started = changed.filter(t => t.start_date <= todayISO());
+    if (started.length && !await confirmDialog(`تغيير أيام ${started.map(t => t.name).join('، ')}؟`,
+      'هذا الترم بدأ بالفعل. الحضور المسجل لا يُحذف، لكن الأيام التي تلغيها تختفي من جدول الرصد، وإضافة السبت أو إلغاؤه يغيّر بداية الأسبوع فلا تظهر التقييمات الأسبوعية السابقة في أسابيعها.', 'نعم، غيّرها')) return;
+    for (const t of changed) {
+      const { error } = await _supabase.from('academic_terms').update({ school_days: t.days }).eq('id', t.id).select('id').single();
+      if (error) return showError(`تعذّر حفظ أيام ${t.name}`, error);
+    }
+    toast('تم حفظ أيام الدراسة', 'success');
+    await this.load();
   }
 }

@@ -3,7 +3,7 @@
 
 const CERT_SELECT = `
   id, student_id, score, absence_score, participation_score, total_score, term,
-  students(id, full_name, classes(name, grade_levels(name, stages(name)))),
+  students(id, full_name, guardian_phone, classes(name, grade_levels(name, stages(name)))),
   subjects(name, max_score, absence_max_score, participation_max_score)`;
 
 const CERT_PARTS = [
@@ -44,6 +44,8 @@ async function initCertificatesPage() {
   $('f-load').onclick = loadCertificates;
   $('f-print-all').onclick = printAllCerts;
   $('f-print-full').onclick = printClassFullReports;
+  $('f-whatsapp').hidden = !can('whatsapp') || !isStaff(Access.profile);
+  $('f-whatsapp').onclick = () => new CertificateSender().open(_certTable.filtered());
   await loadCertificates();
 }
 
@@ -145,7 +147,7 @@ function certHtml(grades) {
         <!-- الشعارات -->
         <div class="cert-logos">
           <img src="Images/Logo_Minister_Education_Sudia_With_Vision_3.png" alt="رؤية سعودية 2030">
-          <img src="Images/logo-Geel_Ebdaa_3.png" alt="شعار المدرسة">
+          <img src="${esc(Brand.logo)}" alt="شعار المدرسة">
           <img src="Images/Logo_cognia_1.png" alt="Cognia">
         </div>
       </div>
@@ -172,7 +174,7 @@ function certHtml(grades) {
           <tbody>
             <tr>
               <th>المدرسة</th>
-              <td colspan="3">مدارس جيل الابداع المتوسطة بنين بمكة المكرمة</td>
+              <td colspan="3">${esc(Brand.certificateName)}</td>
             </tr>
             <tr>
               <th>اسم الطالب</th>

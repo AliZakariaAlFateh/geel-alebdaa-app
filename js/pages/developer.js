@@ -10,8 +10,12 @@ const PERMISSION_LABELS = {
   settings:     ['gear', 'معادلات الاحتساب والإعدادات'],
   grades:       ['pen-to-square', 'رصد الدرجات'],
   attendance:   ['clipboard-check', 'رصد الحضور والمشاركة والواجبات'],
+  attendance_view: ['eye', 'الاطلاع على رصد المعلم بدون تعديل'],
   evaluations:  ['star', 'التقييم الأسبوعي'],
   reports:      ['chart-line', 'تقارير الحضور والغياب'],
+  followup:     ['user-check', 'متابعة المعلمين (رصد الغياب والمشاركة)'],
+  fees:         ['coins', 'المصروفات الدراسية (ميزة إضافية)'],
+  whatsapp:     ['paper-plane', 'الإرسال بالواتساب (ميزة إضافية)'],
   certificates: ['graduation-cap', 'الشهادات وطباعتها'],
   export:       ['file-export', 'التصدير والطباعة (Excel / PDF)']
 };
@@ -73,7 +77,7 @@ class DeveloperPage {
       e.preventDefault();
       const owner = {
         full_name: $('owner-name').value.trim(), email: $('owner-email').value.trim(),
-        password: $('owner-password').value || DeveloperPage.randomPassword()
+        password: $('owner-password').value || randomPassword()
       };
       if (!owner.full_name || !owner.email) return toast('اكتب الاسم والبريد', 'warning');
       if (owner.password.length < 8) return toast('كلمة المرور 8 أحرف على الأقل', 'warning');
@@ -90,16 +94,12 @@ class DeveloperPage {
     });
   }
 
-  static randomPassword() {
-    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-    return [...crypto.getRandomValues(new Uint32Array(12))].map(n => chars[n % chars.length]).join('') + '@7';
-  }
-
   // ---------------- الصلاحيات ----------------
   async loadPermissions() {
     const rows = await DeveloperPage.rows(_supabase.from('role_permissions').select('*'));
     const cell = (role, permission) => {
       const row = rows.find(r => r.role === role && r.permission === permission);
+      if (role === 'employee' && STAFF_PERMISSIONS[permission]) return '<span class="muted" title="من لوحة التحكم ← صلاحيات الموظفين">يحددها المدير لكل موظف</span>';
       if (!row) return '<span class="muted" title="لا تنطبق على هذا الدور">—</span>';
       return `<label class="switch"><input type="checkbox" data-role="${role}" data-permission="${permission}" ${row.allowed ? 'checked' : ''}
         aria-label="${PERMISSION_LABELS[permission][1]} — ${ROLE_LABELS[role]}"><span></span></label>`;

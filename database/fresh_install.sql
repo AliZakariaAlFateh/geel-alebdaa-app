@@ -1568,3 +1568,649 @@ create trigger trg_guard_term before insert or update or delete on public.academ
 commit;
 
 notify pgrst, 'reload schema';
+
+-- >>>>>>>>>> 006_teacher_followup.sql
+-- ============================================================================
+-- 006 — متابعة المعلمين: من رصد الغياب والمشاركة ومن لم يرصد، بصلاحية يمنحها المدير لكل موظف
+-- شغّله مرة واحدة في Supabase SQL Editor بعد 005. إعادة تشغيله آمنة.
+-- ============================================================================
+reset role;   -- يرجع لمالك الجداول (postgres) لو المحرر مضبوط على دور آخر
+begin;
+
+-- ========== 1) الصلاحية ==========
+-- المدير يملكها بدوره (يتحكم فيها المطوّر)، والموظف تُمنح له بالاسم في user_permissions
+insert into public.role_permissions (role, permission, allowed) values ('admin', 'followup', true) on conflict do nothing;
+
+create table if not exists public.user_permissions (
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  permission text not null check (permission in ('followup')),
+  granted_at timestamptz not null default now(),
+  primary key (user_id, permission)
+);
+alter table public.user_permissions enable row level security;
+drop policy if exists "user permissions admin" on public.user_permissions;
+create policy "user permissions admin" on public.user_permissions for all
+  using      ((select is_admin()) and (select has_permission(permission)))
+  with check ((select is_admin()) and (select has_permission(permission)));
+
+-- صلاحيات المستخدم الحالي: صلاحيات دوره + ما مُنح له بالاسم.
+-- المنح للموظفين فقط، ويتوقف لو أوقف المطوّر الصلاحية عن المدير نفسه.
+create or replace function public.my_permissions()
+returns setof text language sql stable security definer set search_path = public as $$
+  select rp.permission from role_permissions rp where is_developer() or (rp.role = app_role() and rp.allowed)
+  union
+  select up.permission from user_permissions up
+  join role_permissions rp on rp.role = 'admin' and rp.permission = up.permission and rp.allowed
+  where up.user_id = auth.uid() and app_role() = 'employee'
+$$;
+
+create or replace function public.has_permission(p_permission text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select is_developer() or p_permission in (select my_permissions())
+$$;
+
+create or replace function public.get_access()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'allowed', app_role() is not null,
+    'reason',  case when app_role() is not null then null
+                    when p.suspended_by_platform or not p.is_active then 'account' else 'platform' end,
+    'message', case when app_role() is null and p.is_active and not p.suspended_by_platform then s.stop_message end,
+    'permissions', coalesce((select jsonb_agg(x) from my_permissions() x), '[]'))
+  from profiles p, platform_settings s where p.id = auth.uid() and s.id = 1
+$$;
+
+-- ========== 2) الحصص المرصودة ==========
+-- صف لكل حصة مرصودة، ومن رصدها (آخر من حفظها)
+create or replace function public.get_followup_sessions(p_from date, p_to date, p_class_id bigint default null, p_subject_id bigint default null)
+returns table (
+  class_id bigint, subject_id bigint, att_date date, period_no smallint, teacher_id uuid, teacher_name text,
+  present int, absent int, late int, excused int, participated int, homework int, saved_at timestamptz
+) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  perform require_permission('followup');
+  return query
+  select x.class_id, x.subject_id, x.att_date, x.period_no, x.teacher_id, p.full_name,
+         x.present, x.absent, x.late, x.excused, x.participated, x.homework, x.saved_at
+  from (
+    select a.class_id, a.subject_id, a.att_date, a.period_no,
+           (array_agg(a.teacher_id order by a.updated_at desc))[1] as teacher_id,
+           (count(*) filter (where a.status = 'present'))::int as present,
+           (count(*) filter (where a.status = 'absent'))::int  as absent,
+           (count(*) filter (where a.status = 'late'))::int    as late,
+           (count(*) filter (where a.status = 'excused'))::int as excused,
+           (count(*) filter (where a.participated))::int       as participated,
+           (count(*) filter (where a.homework1 or a.homework2))::int as homework,
+           max(a.updated_at) as saved_at
+    from attendance a
+    where a.att_date between p_from and p_to and a.subject_id is not null
+      and (p_class_id is null or a.class_id = p_class_id)
+      and (p_subject_id is null or a.subject_id = p_subject_id)
+    group by a.class_id, a.subject_id, a.att_date, a.period_no
+  ) x
+  left join profiles p on p.id = x.teacher_id
+  order by x.att_date desc, x.period_no desc;
+end; $$;
+
+-- ========== 3) ملخص كل معلم في كل فصل ومادة مسندة له ==========
+-- JSON لتفادي حد الـ 1000 صف. المعلم بلا إسناد يظهر بصف واحد بدون فصل.
+-- by_others = حصص رصدها غير معلمي هذه المادة في هذا الفصل (الإدارة نيابة عن المعلم)
+create or replace function public.get_teacher_followup(p_from date, p_to date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_permission('followup');
+  return coalesce((
+    with sessions as materialized (select * from get_followup_sessions(p_from, p_to))
+    select jsonb_agg(to_jsonb(r) order by r.teacher_name, r.teacher_id, r.class_name, r.subject_name)
+    from (
+      select p.id as teacher_id, p.full_name as teacher_name,
+             t.class_id, concat_ws(' / ', gl.name, c.name) as class_name, t.subject_id, sb.name as subject_name,
+             s.sessions, s.with_participation, s.with_homework, s.absent, s.by_others,
+             (select max(a.att_date) from attendance a
+              where a.class_id = t.class_id and a.subject_id = t.subject_id and a.teacher_id = p.id) as last_date
+      from profiles p
+      left join teacher_class_subjects t on t.teacher_id = p.id
+      left join classes c       on c.id = t.class_id
+      left join grade_levels gl on gl.id = c.grade_level_id
+      left join subjects sb     on sb.id = t.subject_id
+      cross join lateral (
+        select count(*) filter (where x.teacher_id = p.id)                          as sessions,
+               count(*) filter (where x.teacher_id = p.id and x.participated > 0)   as with_participation,
+               count(*) filter (where x.teacher_id = p.id and x.homework > 0)       as with_homework,
+               coalesce(sum(x.absent) filter (where x.teacher_id = p.id), 0)        as absent,
+               count(*) filter (where not exists (
+                 select 1 from teacher_class_subjects o
+                 where o.teacher_id = x.teacher_id and o.class_id = x.class_id and o.subject_id = x.subject_id)) as by_others
+        from sessions x where x.class_id = t.class_id and x.subject_id = t.subject_id
+      ) s
+      where p.role::text = 'teacher' and p.is_active and not p.suspended_by_platform
+    ) r), '[]');
+end; $$;
+
+revoke all on function public.my_permissions(), public.get_followup_sessions(date, date, bigint, bigint),
+                       public.get_teacher_followup(date, date) from public, anon;
+grant execute on function public.my_permissions(), public.get_followup_sessions(date, date, bigint, bigint),
+                          public.get_teacher_followup(date, date) to authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+-- >>>>>>>>>> 007_accounts_branding_days.sql
+-- ============================================================================
+-- 007 — هوية المؤسسة وشعارها، صورة الحساب، تعيين كلمة المرور، أيام الدراسة لكل ترم،
+--       واطلاع الموظف على رصد المعلم بدون تعديل
+-- شغّله مرة واحدة في Supabase SQL Editor بعد 006. إعادة تشغيله آمنة.
+-- ============================================================================
+reset role;   -- يرجع لمالك الجداول (postgres) لو المحرر مضبوط على دور آخر
+begin;
+
+-- صورة محفوظة كنص (الموقع يصغّرها قبل الحفظ). الشكل محدد بدقة حتى لا يُحفظ فيها أي شيء غير صورة
+create or replace function public.is_image_data(p_value text, p_max int)
+returns boolean language sql immutable as $$
+  select length(p_value) <= p_max and p_value ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$'
+$$;
+
+-- ========== 1) هوية المؤسسة ==========
+create table if not exists public.branding (
+  id int primary key default 1 check (id = 1),
+  name             text not null default 'مدارس جيل الإبداع' check (length(trim(name)) between 1 and 100),
+  certificate_name text not null default 'مدارس جيل الابداع المتوسطة بنين بمكة المكرمة' check (length(trim(certificate_name)) between 1 and 150),
+  logo             text check (logo is null or is_image_data(logo, 400000)),   -- فارغ = شعار الموقع الأصلي
+  updated_at timestamptz not null default now()
+);
+insert into public.branding (id) values (1) on conflict do nothing;
+alter table public.branding enable row level security;
+drop policy if exists "branding read"   on public.branding;
+drop policy if exists "branding update" on public.branding;
+create policy "branding read"   on public.branding for select using (true);   -- تظهر في شاشة الدخول قبل تسجيل الدخول
+create policy "branding update" on public.branding for update using ((select is_admin())) with check ((select is_admin()));
+grant select on public.branding to anon, authenticated;
+
+-- ========== 2) صورة الحساب ==========
+create table if not exists public.user_avatars (
+  user_id    uuid primary key references public.profiles(id) on delete cascade,
+  image      text not null check (is_image_data(image, 150000)),
+  updated_at timestamptz not null default now()
+);
+alter table public.user_avatars enable row level security;
+drop policy if exists "avatars own" on public.user_avatars;
+create policy "avatars own" on public.user_avatars for all
+  using      (user_id = auth.uid() and (select app_role()) is not null)
+  with check (user_id = auth.uid() and (select app_role()) is not null);
+
+-- ========== 3) تعيين كلمة مرور جديدة ==========
+-- للمدير والمطوّر فقط، وبنفس حدود إدارة الحسابات: لا أحد يغيّر كلمة مرور المطوّر، ولا مدير يغيّر كلمة مرور صاحب المنصة.
+create or replace function public.reset_user_password(p_user_id uuid, p_password text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare v_target profiles%rowtype;
+begin
+  if not is_admin() then raise exception 'تغيير كلمات المرور للمدير فقط'; end if;
+  if p_user_id = auth.uid() then raise exception 'غيّر كلمة مرورك من نافذة «حسابي»'; end if;
+  select * into v_target from profiles where id = p_user_id;
+  if v_target.id is null or v_target.role::text = 'developer'
+     or (not is_developer() and (v_target.is_owner or v_target.suspended_by_platform)) then
+    raise exception 'ليس لديك صلاحية على هذا الحساب';
+  end if;
+  if length(coalesce(p_password, '')) < 8 or octet_length(p_password) > 72 then
+    raise exception 'كلمة المرور من 8 إلى 72 حرفاً';
+  end if;
+
+  update auth.users set encrypted_password = crypt(p_password, gen_salt('bf', 10)) where id = p_user_id;
+  if not found then raise exception 'لا يوجد حساب دخول لهذا المستخدم'; end if;
+  -- خروج الحساب من كل الأجهزة المفتوحة عليها
+  if to_regclass('auth.sessions') is not null then
+    execute 'delete from auth.sessions where user_id = $1' using p_user_id;
+  end if;
+end; $$;
+
+-- ========== 4) أيام الدراسة لكل ترم ==========
+-- 0 = الأحد ... 6 = السبت. محفوظة مع الترم، فتغييرها في ترم جديد لا يغيّر تقارير الترمات السابقة.
+alter table public.academic_terms add column if not exists school_days smallint[] not null default '{0,1,2,3,4}';
+alter table public.academic_terms drop constraint if exists academic_terms_school_days;
+alter table public.academic_terms add constraint academic_terms_school_days
+  check (cardinality(school_days) between 1 and 7 and school_days <@ '{0,1,2,3,4,5,6}'::smallint[]);
+
+create or replace function public.guard_school_days()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and new.school_days is distinct from old.school_days and not is_admin() then
+    raise exception 'أيام الدراسة يغيّرها المدير فقط';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists trg_guard_school_days on public.academic_terms;
+create trigger trg_guard_school_days before update on public.academic_terms
+  for each row execute function public.guard_school_days();
+
+-- الأسبوع يبدأ السبت في المؤسسات التي تعمل يوم السبت، والأحد في غيرها
+alter table public.student_evaluations drop constraint if exists student_evaluations_week_start_check;
+alter table public.student_evaluations add constraint student_evaluations_week_start_check
+  check (extract(dow from week_start) in (0, 6));
+
+-- ========== 5) الصلاحيات ==========
+-- الرصد للمعلم والمدير فقط. الموظف يطّلع عليه بدون تعديل لو منحه المدير attendance_view
+delete from public.role_permissions where role = 'employee' and permission = 'attendance';
+insert into public.role_permissions (role, permission, allowed) values ('admin', 'attendance_view', true) on conflict do nothing;
+
+alter table public.user_permissions drop constraint if exists user_permissions_permission_check;
+alter table public.user_permissions add constraint user_permissions_permission_check
+  check (permission in ('followup', 'attendance_view', 'fees', 'whatsapp'));
+
+do $$
+declare f text; v_def text;
+  v_old constant text := 'if not (is_admin_or_employee() or teaches_class(p_class_id))';
+  v_new constant text := 'if not (is_admin() or has_permission(''attendance_view'') or teaches_class(p_class_id))';
+begin
+  foreach f in array array['get_week_slots', 'get_session_roll'] loop
+    select pg_get_functiondef(p.oid) into strict v_def from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f;
+    if position(v_new in v_def) > 0 then continue; end if;
+    if position(v_old in v_def) = 0 then raise exception 'تعذّر تأمين الدالة %', f; end if;
+    execute replace(v_def, v_old, v_new);
+  end loop;
+end $$;
+
+-- ========== 6) متابعة المعلمين أسبوعاً بأسبوع ==========
+-- p_from = بداية أول أسبوع في الترم، و week_no يبدأ من صفر
+create or replace function public.get_followup_weeks(p_from date, p_to date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_permission('followup');
+  return coalesce((
+    select jsonb_agg(to_jsonb(r)) from (
+      select s.teacher_id, s.class_id, s.subject_id, (s.att_date - p_from) / 7 as week_no,
+             count(*) as sessions, count(*) filter (where s.participated > 0) as with_participation
+      from get_followup_sessions(p_from, p_to) s
+      group by 1, 2, 3, 4) r), '[]');
+end; $$;
+
+revoke all on function public.reset_user_password(uuid, text), public.get_followup_weeks(date, date) from public, anon;
+grant execute on function public.reset_user_password(uuid, text), public.get_followup_weeks(date, date) to authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+-- >>>>>>>>>> 008_fees_whatsapp.sql
+-- ============================================================================
+-- 008 — المصروفات الدراسية، وإرسال الشهادات لأولياء الأمور بالواتساب
+-- الميزتان مقفولتان حتى يفعّلهما المطوّر من صفحته (fees و whatsapp).
+-- شغّله مرة واحدة في Supabase SQL Editor بعد 007. إعادة تشغيله آمنة.
+-- ============================================================================
+reset role;   -- يرجع لمالك الجداول (postgres) لو المحرر مضبوط على دور آخر
+begin;
+
+insert into public.role_permissions (role, permission, allowed)
+values ('admin', 'fees', false), ('admin', 'whatsapp', false) on conflict do nothing;
+
+-- ############################ المصروفات ############################
+-- ========== 1) الجداول ==========
+create table if not exists public.school_years (
+  id bigint generated by default as identity primary key,
+  name       text not null unique check (length(trim(name)) between 1 and 60),
+  start_date date not null,
+  end_date   date not null,
+  is_current boolean not null default false,
+  currency   text not null default 'ر.س' check (length(currency) between 1 and 10),
+  check (end_date > start_date)
+);
+create unique index if not exists one_current_school_year on public.school_years (is_current) where is_current;
+
+-- رسوم كل صف في السنة
+create table if not exists public.fee_plans (
+  year_id        bigint not null references public.school_years(id) on delete cascade,
+  grade_level_id bigint not null references public.grade_levels(id) on delete cascade,
+  amount numeric(12,2) not null check (amount >= 0),
+  primary key (year_id, grade_level_id)
+);
+
+-- دفعات السداد: نسبة من صافي رسوم الطالب، ومجموعها 100 (6 خانات عشرية حتى يُقسم المبلغ على 3 بدون كسور)
+create table if not exists public.fee_installments (
+  year_id  bigint not null references public.school_years(id) on delete cascade,
+  number   smallint not null check (number between 1 and 12),
+  name     text not null,
+  percent  numeric(9,6) not null check (percent > 0 and percent <= 100),
+  due_date date not null,
+  primary key (year_id, number)
+);
+
+-- حساب الطالب في السنة. الصف محفوظ هنا حتى لا تتغير رسوم سنة ماضية بعد انتقاله لصف أعلى
+create table if not exists public.student_fees (
+  id bigint generated by default as identity primary key,
+  year_id        bigint not null references public.school_years(id),
+  student_id     bigint not null references public.students(id) on delete cascade,
+  grade_level_id bigint not null references public.grade_levels(id) on delete cascade,
+  class_id       bigint references public.classes(id) on delete set null,
+  extra_amount    numeric(12,2) not null default 0 check (extra_amount >= 0),     -- نقل، كتب، ...
+  extra_note      text,
+  discount_amount numeric(12,2) not null default 0 check (discount_amount >= 0),
+  discount_reason text,
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  unique (year_id, student_id)
+);
+create index if not exists idx_student_fees_student on public.student_fees (student_id);
+
+-- سندات القبض. لا تُحذف ولا تُعدّل: السند الخطأ يُلغى بسبب ويبقى ظاهراً. ولا يُحذف طالب له سندات.
+create table if not exists public.fee_payments (
+  id bigint generated by default as identity (start with 1001) primary key,   -- رقم السند
+  student_fee_id bigint not null references public.student_fees(id),
+  amount        numeric(12,2) not null check (amount > 0),
+  paid_on       date not null,
+  paid_on_hijri text,
+  method        text not null check (method in ('cash', 'card', 'transfer', 'cheque')),
+  reference     text,
+  note          text,
+  created_by  uuid references public.profiles(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  voided_at   timestamptz,
+  voided_by   uuid references public.profiles(id) on delete set null,
+  void_reason text
+);
+create index if not exists idx_fee_payments_account on public.fee_payments (student_fee_id);
+create index if not exists idx_fee_payments_date    on public.fee_payments (paid_on);
+
+-- القراءة لمن يملك الصلاحية، والكتابة من الدوال بالأسفل فقط
+do $$
+declare t text;
+begin
+  foreach t in array array['school_years', 'fee_plans', 'fee_installments', 'student_fees', 'fee_payments'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "%s read" on public.%I', t, t);
+    execute format('create policy "%s read" on public.%I for select using ((select has_permission(''fees'')))', t, t);
+  end loop;
+end $$;
+
+-- ========== 2) حسابات الطلاب ==========
+-- كل طالب مفعّل له حساب في السنة الحالية تلقائياً
+create or replace function public.sync_student_fees()
+returns void language sql security definer set search_path = public as $$
+  insert into student_fees (year_id, student_id, grade_level_id, class_id)
+  select y.id, s.id, c.grade_level_id, c.id
+  from school_years y, students s join classes c on c.id = s.class_id
+  where y.is_current and s.is_active
+  on conflict (year_id, student_id) do nothing
+$$;
+
+create or replace function public.on_student_fee_sync()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_grade bigint;
+begin
+  if not new.is_active then return new; end if;
+  select grade_level_id into v_grade from classes where id = new.class_id;
+  insert into student_fees as f (year_id, student_id, grade_level_id, class_id)
+  select id, new.id, v_grade, new.class_id from school_years where is_current
+  on conflict (year_id, student_id) do update set class_id = excluded.class_id, grade_level_id = excluded.grade_level_id
+  -- بعد نهاية السنة: الانتقال لصف أعلى لا يغيّر حساب السنة المنتهية
+  where f.grade_level_id = excluded.grade_level_id
+     or (select end_date from school_years where id = f.year_id) >= current_date;
+  return new;
+end; $$;
+drop trigger if exists trg_student_fee_sync on public.students;
+create trigger trg_student_fee_sync after insert or update of class_id, is_active on public.students
+  for each row execute function public.on_student_fee_sync();
+
+-- أرصدة الحسابات: مصدر واحد لكل الشاشات والتقارير والتحقق
+create or replace function public.fee_balances(p_year_id bigint default null, p_fee_id bigint default null)
+returns table (
+  fee_id bigint, year_id bigint, student_id bigint, has_plan boolean, base numeric, extra numeric, discount numeric,
+  net numeric, paid numeric, remaining numeric, credit numeric, overdue numeric, last_paid_on date
+) language sql stable security definer set search_path = public as $$
+  select b.id, b.year_id, b.student_id, b.amount is not null, coalesce(b.amount, 0), b.extra_amount, b.discount_amount,
+         b.net, b.paid, greatest(b.net - b.paid, 0), greatest(b.paid - b.net, 0),
+         greatest(round(b.net * b.due_percent / 100, 2) - b.paid, 0), b.last_paid_on
+  from (
+    select f.id, f.year_id, f.student_id, f.extra_amount, f.discount_amount, pl.amount,
+           greatest(coalesce(pl.amount, 0) + f.extra_amount - f.discount_amount, 0) as net,
+           coalesce(p.paid, 0) as paid, p.last_paid_on,
+           (select coalesce(sum(i.percent), 0) from fee_installments i where i.year_id = f.year_id and i.due_date < current_date) as due_percent
+    from student_fees f
+    left join fee_plans pl on pl.year_id = f.year_id and pl.grade_level_id = f.grade_level_id
+    left join (select student_fee_id, sum(amount) as paid, max(paid_on) as last_paid_on
+               from fee_payments where voided_at is null group by student_fee_id) p on p.student_fee_id = f.id
+    where (p_year_id is null or f.year_id = p_year_id) and (p_fee_id is null or f.id = p_fee_id)
+  ) b
+$$;
+
+-- ========== 3) الإعدادات (المدير والمطوّر) ==========
+create or replace function public.require_fees_admin()
+returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_permission('fees');
+  if not is_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+end; $$;
+
+-- p_plans: [{grade_level_id, amount}] — p_installments: [{name, percent, due_date}] بالترتيب
+create or replace function public.save_fee_setup(
+  p_year_id bigint, p_name text, p_start date, p_end date, p_is_current boolean, p_currency text, p_plans jsonb, p_installments jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint := p_year_id; v_total numeric;
+begin
+  perform require_fees_admin();
+  select sum((x->>'percent')::numeric) into v_total from jsonb_array_elements(p_installments) x;
+  if v_total is distinct from 100 then raise exception 'مجموع نسب الدفعات يجب أن يكون 100%% (الحالي %)', coalesce(v_total, 0); end if;
+
+  if p_is_current then update school_years set is_current = false where is_current and id is distinct from p_year_id; end if;
+  if v_id is null then
+    insert into school_years (name, start_date, end_date, is_current, currency)
+    values (trim(p_name), p_start, p_end, p_is_current, p_currency) returning id into v_id;
+  else
+    update school_years set name = trim(p_name), start_date = p_start, end_date = p_end, is_current = p_is_current, currency = p_currency where id = v_id;
+    if not found then raise exception 'السنة الدراسية غير موجودة'; end if;
+  end if;
+
+  delete from fee_plans where year_id = v_id;
+  insert into fee_plans (year_id, grade_level_id, amount)
+  select v_id, x.grade_level_id, x.amount from jsonb_to_recordset(p_plans) x(grade_level_id bigint, amount numeric) where x.amount is not null;
+  delete from fee_installments where year_id = v_id;
+  insert into fee_installments (year_id, number, name, percent, due_date)
+  select v_id, n, x->>'name', (x->>'percent')::numeric, (x->>'due_date')::date
+  from jsonb_array_elements(p_installments) with ordinality t(x, n);
+
+  perform sync_student_fees();
+  return v_id;
+end; $$;
+
+-- رسوم إضافية أو خصم لطالب واحد
+create or replace function public.update_student_fee(p_fee_id bigint, p_extra numeric, p_extra_note text, p_discount numeric, p_discount_reason text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_bal record;
+begin
+  perform require_fees_admin();
+  if p_extra > 0 and coalesce(trim(p_extra_note), '') = '' then raise exception 'اكتب بيان الرسوم الإضافية'; end if;
+  if p_discount > 0 and coalesce(trim(p_discount_reason), '') = '' then raise exception 'اكتب سبب الخصم'; end if;
+  perform 1 from student_fees where id = p_fee_id for update;
+  update student_fees set extra_amount = p_extra, extra_note = nullif(trim(p_extra_note), ''),
+         discount_amount = p_discount, discount_reason = nullif(trim(p_discount_reason), ''), updated_by = auth.uid(), updated_at = now()
+  where id = p_fee_id;
+  if not found then raise exception 'حساب الطالب غير موجود'; end if;
+  select * into v_bal from fee_balances(null, p_fee_id);
+  if v_bal.discount > v_bal.base + v_bal.extra then raise exception 'الخصم أكبر من الرسوم'; end if;
+  if v_bal.credit > 0 then raise exception 'المدفوع (%) أكبر من الرسوم بعد الخصم (%)', v_bal.paid, v_bal.net; end if;
+end; $$;
+
+-- ========== 4) السداد ==========
+create or replace function public.record_fee_payment(
+  p_fee_id bigint, p_amount numeric, p_paid_on date, p_paid_on_hijri text, p_method text, p_reference text, p_note text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_remaining numeric; v_id bigint;
+begin
+  perform require_permission('fees');
+  if p_paid_on > (now() at time zone 'Asia/Riyadh')::date then raise exception 'لا يمكن تسجيل سداد بتاريخ قادم'; end if;
+  perform 1 from student_fees where id = p_fee_id for update;   -- موظفان على نفس الطالب: الثاني ينتظر ويرى الرصيد الجديد
+  if not found then raise exception 'حساب الطالب غير موجود'; end if;
+  select remaining into v_remaining from fee_balances(null, p_fee_id);
+  if p_amount > v_remaining then raise exception 'المبلغ أكبر من المتبقي (%)', v_remaining; end if;
+  insert into fee_payments (student_fee_id, amount, paid_on, paid_on_hijri, method, reference, note, created_by)
+  values (p_fee_id, p_amount, p_paid_on, p_paid_on_hijri, p_method, nullif(trim(p_reference), ''), nullif(trim(p_note), ''), auth.uid())
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.void_fee_payment(p_payment_id bigint, p_reason text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform require_fees_admin();
+  if coalesce(trim(p_reason), '') = '' then raise exception 'اكتب سبب الإلغاء'; end if;
+  update fee_payments set voided_at = now(), voided_by = auth.uid(), void_reason = trim(p_reason)
+  where id = p_payment_id and voided_at is null;
+  if not found then raise exception 'السند غير موجود أو ملغى من قبل'; end if;
+end; $$;
+
+-- ========== 5) القراءة ==========
+create or replace function public.get_fee_accounts(p_year_id bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_permission('fees');
+  return coalesce((
+    with previous as (
+      select b.student_id, sum(b.remaining) as due
+      from fee_balances() b join school_years y on y.id = b.year_id
+      where y.start_date < (select start_date from school_years where id = p_year_id)
+      group by b.student_id)
+    select jsonb_agg(to_jsonb(r) order by r.stage_order, r.grade_order, r.class_name, r.student_name)
+    from (
+      select b.fee_id, b.student_id, s.full_name as student_name, s.guardian_phone, s.is_active,
+             st.id as stage_id, st.name as stage_name, st.sort_order as stage_order,
+             g.id as grade_id, g.name as grade_name, g.sort_order as grade_order, c.id as class_id, c.name as class_name,
+             b.has_plan, b.base, b.extra, b.discount, b.net, b.paid, b.remaining, b.credit, b.overdue, b.last_paid_on,
+             coalesce(pr.due, 0) as previous_due
+      from fee_balances(p_year_id) b
+      join student_fees f on f.id = b.fee_id
+      join students s on s.id = b.student_id
+      join grade_levels g on g.id = f.grade_level_id
+      join stages st on st.id = g.stage_id
+      left join classes c on c.id = f.class_id
+      left join previous pr on pr.student_id = b.student_id
+    ) r), '[]');
+end; $$;
+
+create or replace function public.get_fee_statement(p_fee_id bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_bal record;
+begin
+  perform require_permission('fees');
+  select * into v_bal from fee_balances(null, p_fee_id);
+  if v_bal.fee_id is null then raise exception 'حساب الطالب غير موجود'; end if;
+  return (
+    select to_jsonb(v_bal) || jsonb_build_object(
+      'student_name', s.full_name, 'guardian_phone', s.guardian_phone, 'year_name', y.name, 'currency', y.currency,
+      'class_name', concat_ws(' / ', g.name, c.name),
+      'extra_note', f.extra_note, 'discount_reason', f.discount_reason,
+      -- المدفوع يغطي الدفعات بالترتيب، والتقريب تراكمي حتى يساوي مجموعها الصافي تماماً
+      'installments', (
+        select coalesce(jsonb_agg(jsonb_build_object('number', number, 'name', name, 'due_date', due_date, 'amount', upto - before,
+                 'paid', least(upto - before, greatest(v_bal.paid - before, 0))) order by number), '[]')
+        from (select i.number, i.name, i.due_date,
+                     round(v_bal.net * sum(i.percent) over w / 100, 2) as upto,
+                     round(v_bal.net * (sum(i.percent) over w - i.percent) / 100, 2) as before
+              from fee_installments i where i.year_id = f.year_id window w as (order by i.number)) q),
+      'payments', (
+        select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'amount', p.amount, 'paid_on', p.paid_on, 'method', p.method,
+                 'reference', p.reference, 'note', p.note, 'collector', u.full_name, 'voided', p.voided_at is not null,
+                 'void_reason', p.void_reason) order by p.id), '[]')
+        from fee_payments p left join profiles u on u.id = p.created_by where p.student_fee_id = f.id),
+      'previous', (
+        select coalesce(jsonb_agg(jsonb_build_object('year_name', py.name, 'remaining', b.remaining) order by py.start_date), '[]')
+        from student_fees pf join school_years py on py.id = pf.year_id
+        cross join lateral fee_balances(null, pf.id) b
+        where pf.student_id = f.student_id and py.start_date < y.start_date and b.remaining > 0))
+    from student_fees f join students s on s.id = f.student_id join school_years y on y.id = f.year_id
+    join grade_levels g on g.id = f.grade_level_id left join classes c on c.id = f.class_id
+    where f.id = p_fee_id);
+end; $$;
+
+create or replace function public.get_fee_payments(p_year_id bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_permission('fees');
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', p.id, 'fee_id', f.id, 'amount', p.amount, 'paid_on', p.paid_on, 'paid_on_hijri', p.paid_on_hijri, 'method', p.method,
+      'reference', p.reference, 'note', p.note, 'student_name', s.full_name, 'class_id', c.id, 'class_name', concat_ws(' / ', g.name, c.name),
+      'grade_id', g.id, 'collector', u.full_name, 'voided', p.voided_at is not null, 'void_reason', p.void_reason, 'voided_by', v.full_name) order by p.id desc)
+    from fee_payments p join student_fees f on f.id = p.student_fee_id join students s on s.id = f.student_id
+    join grade_levels g on g.id = f.grade_level_id left join classes c on c.id = f.class_id
+    left join profiles u on u.id = p.created_by left join profiles v on v.id = p.voided_by
+    where f.year_id = p_year_id), '[]');
+end; $$;
+
+-- ############################ الشهادات بالواتساب ############################
+-- رابط سري لكل شهادة يفتحه ولي الأمر بدون حساب. ينتهي بعد 90 يوماً من آخر إرسال.
+create table if not exists public.certificate_links (
+  token      uuid primary key default gen_random_uuid(),
+  student_id bigint not null references public.students(id) on delete cascade,
+  term       text not null default '',   -- فارغ = كل الترمات
+  created_by uuid references public.profiles(id) on delete set null,
+  expires_at timestamptz not null default now() + interval '90 days',
+  sent_at    timestamptz,
+  unique (student_id, term)
+);
+alter table public.certificate_links enable row level security;   -- بدون سياسات: الوصول من الدوال فقط
+
+create or replace function public.get_certificate_links(p_student_ids bigint[], p_term text)
+returns table (student_id bigint, token uuid, sent_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  perform require_permission('whatsapp');
+  perform require_permission('certificates');
+  if not is_admin_or_employee() then raise exception 'ليس لديك صلاحية لهذه العملية'; end if;
+  return query
+  insert into certificate_links as l (student_id, term, created_by)
+  select s.id, coalesce(p_term, ''), auth.uid() from students s where s.id = any (p_student_ids)
+  on conflict (student_id, term) do update set
+    expires_at = excluded.expires_at,
+    -- رابط انتهت مدته لا يعود للعمل: يُستبدل برابط جديد
+    token = case when l.expires_at < now() then gen_random_uuid() else l.token end
+  returning l.student_id, l.token, l.sent_at;
+end; $$;
+
+create or replace function public.mark_certificate_sent(p_token uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform require_permission('whatsapp');
+  update certificate_links set sent_at = now() where token = p_token;
+end; $$;
+
+-- لولي الأمر بدون تسجيل دخول. نفس شكل بيانات صفحة الشهادات. null = رابط غير صالح أو منتهٍ أو الميزة مقفولة
+create or replace function public.get_shared_certificate(p_token uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'terms', (select coalesce(jsonb_object_agg(code, name), '{}') from academic_terms),
+    'grades', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', g.id, 'term', g.term, 'score', g.score, 'absence_score', g.absence_score, 'participation_score', g.participation_score,
+        'subjects', jsonb_build_object('name', sb.name, 'max_score', sb.max_score, 'absence_max_score', sb.absence_max_score,
+                                       'participation_max_score', sb.participation_max_score),
+        'students', jsonb_build_object('full_name', s.full_name, 'classes', jsonb_build_object('name', c.name,
+          'grade_levels', jsonb_build_object('name', gl.name, 'stages', jsonb_build_object('name', st.name))))) order by g.term, g.id), '[]')
+      from grades g join subjects sb on sb.id = g.subject_id
+      where g.student_id = l.student_id and (l.term = '' or g.term = l.term)))
+  from certificate_links l join students s on s.id = l.student_id
+  join classes c on c.id = s.class_id join grade_levels gl on gl.id = c.grade_level_id join stages st on st.id = gl.stage_id
+  where l.token = p_token and l.expires_at > now()
+    and (select is_active from platform_settings where id = 1)
+    and exists (select 1 from role_permissions where role = 'admin' and permission = 'whatsapp' and allowed)
+$$;
+
+-- ############################ صلاحيات التنفيذ ############################
+do $$
+declare f text;
+begin
+  foreach f in array array['sync_student_fees()', 'fee_balances(bigint,bigint)', 'require_fees_admin()'] loop   -- داخلية
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+  end loop;
+  foreach f in array array['save_fee_setup(bigint,text,date,date,boolean,text,jsonb,jsonb)', 'update_student_fee(bigint,numeric,text,numeric,text)',
+      'record_fee_payment(bigint,numeric,date,text,text,text,text)', 'void_fee_payment(bigint,text)', 'get_fee_accounts(bigint)',
+      'get_fee_statement(bigint)', 'get_fee_payments(bigint)', 'get_certificate_links(bigint[],text)', 'mark_certificate_sent(uuid)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+grant execute on function public.get_shared_certificate(uuid) to anon, authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';

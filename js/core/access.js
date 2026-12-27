@@ -5,8 +5,10 @@
 const PAGES = [
   { page: 'developer',    href: 'developer.html',   icon: 'terminal',       label: 'المطوّر', roles: ['developer'] },
   { page: 'dashboard',    href: 'dashboard.html',   icon: 'pen-to-square',  label: 'الدرجات', permissions: ['grades'] },
-  { page: 'attendance',   href: 'attendance.html',  icon: 'calendar-days',  label: 'الحضور والغياب', permissions: ['attendance', 'reports'] },
+  { page: 'attendance',   href: 'attendance.html',  icon: 'calendar-days',  label: 'الحضور والغياب', permissions: ['attendance', 'attendance_view', 'reports'] },
   { page: 'evaluations',  href: 'evaluations.html', icon: 'star',           label: 'التقييم الأسبوعي', permissions: ['evaluations'] },
+  { page: 'followup',     href: 'followup.html',    icon: 'user-check',     label: 'متابعة المعلمين', permissions: ['followup'] },
+  { page: 'fees',         href: 'fees.html',        icon: 'coins',          label: 'المصروفات', permissions: ['fees'] },
   { page: 'admin',        href: 'admin.html',       icon: 'gear',           label: 'لوحة التحكم', roles: ['developer', 'admin', 'employee'],
     permissions: ['structure', 'accounts', 'assignments', 'students', 'terms', 'settings'] },
   { page: 'certificates', href: 'index.html',       icon: 'graduation-cap', label: 'الشهادات', permissions: ['certificates'] }

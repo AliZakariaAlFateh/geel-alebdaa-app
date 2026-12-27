@@ -56,6 +56,15 @@ class ClassPicker {
     }));
   }
 
+  /** يفتح فصلاً ومادة محددين (رابط من صفحة أخرى) */
+  show(classId, subjectId) {
+    const cls = this.data.classes.find(c => String(c.id) === String(classId));
+    const grade = cls && this.data.grades.find(g => g.id === cls.grade_level_id);
+    if (!grade) return;
+    this.select({ stage: grade.stage_id, grade: grade.id, cls: cls.id, subject: subjectId });
+    this.remember();
+  }
+
   select(want) {
     this.fill('stage', this.data.stages, 'اختر المرحلة', want.stage);
     this.refresh('stage', want);

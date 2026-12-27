@@ -4,7 +4,7 @@
 //   name: 'students', title: 'قائمة الطلاب', empty: ['user-graduate', 'لا طلاب بعد'],
 //   columns: [{ label, value: row => نص, html?: row => HTML, num?, export?: false, screen?: false }],
 //   filters: [{ key, label, options: () => [{ id, name }], test: (row, id) => bool }],
-//   search: 'بحث في الطلاب', actions?: row => HTML
+//   search: 'بحث في الطلاب', actions?: row => HTML, summary?: rows => [HTML] إجماليات كل الصفوف بعد التصفية
 // }).setRows(rows)
 
 class DataTable {
@@ -75,7 +75,8 @@ class DataTable {
       <tbody>${list.slice(from, from + this.size).map((r, i) => `<tr class="${this.config.rowClass?.(r) || ''}"><td class="num muted">${from + i + 1}</td>
         ${shown.map(c => `<td class="${c.num ? 'num' : ''}">${cell(c, r)}</td>`).join('')}${actions ? `<td><div class="row-actions">${actions(r)}</div></td>` : ''}</tr>`).join('')}</tbody>
     </table>`;
-    this.foot.innerHTML = this.footHtml(from, list.length, pages);
+    const { summary } = this.config;
+    this.foot.innerHTML = (summary ? `<div class="dt-summary">${summary(list).map(s => `<span>${s}</span>`).join('')}</div>` : '') + this.footHtml(from, list.length, pages);
   }
 
   footHtml(from, total, pages) {
@@ -100,6 +101,8 @@ class DataTable {
     const cols = columns.filter(c => c.export !== false);
     const meta = filters.map((f, i) => [f.label, this.filterInputs[i].selectedOptions[0]?.text || '']).filter((_, i) => this.filterInputs[i].value);
     if (this.searchInput?.value.trim()) meta.push(['بحث', this.searchInput.value.trim()]);
-    return { title, meta, head: cols.map(c => c.label), rows: this.filtered().map(r => cols.map(c => c.value(r))) };
+    const list = this.filtered();
+    this.config.summary?.(list).forEach(html => { const [k, v] = html.replace(/<[^>]+>/g, '').split(': '); meta.push([k, v]); });
+    return { title, meta, head: cols.map(c => c.label), rows: list.map(r => cols.map(c => c.value(r))) };
   }
 }

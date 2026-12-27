@@ -1,7 +1,8 @@
 // dates.js — التواريخ: محلية بصيغة YYYY-MM-DD، وتحويل هجري (أم القرى)، وتقسيم الترم لأسابيع
 
 const DAY_NAMES = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const SCHOOL_DAYS = [0, 1, 2, 3, 4];   // الأحد ← الخميس
+const DEFAULT_SCHOOL_DAYS = [0, 1, 2, 3, 4];   // الأحد ← الخميس
+const termDays = (term) => term?.school_days || DEFAULT_SCHOOL_DAYS;
 
 function parseISO(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); }
 function toISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -28,35 +29,48 @@ function fmtGregorian(d) { return _gregText.format(d) + ' م'; }
 function fmtBoth(d) { return `${fmtHijri(d)} — ${fmtGregorian(d)}`; }
 
 // ---- الأسابيع الدراسية ----
-function firstSunday(start) {
-  const sun = addDays(start, -start.getDay());
-  return start.getDay() >= 5 ? addDays(sun, 7) : sun;   // بداية يوم جمعة/سبت → أول أحد بعدها
+/** الأسبوع يبدأ السبت لو المؤسسة تعمل السبت والأحد، وإلا يبدأ الأحد */
+const weekStartDay = (days) => (days.includes(6) && days.includes(0) ? 6 : 0);
+function weekStart(date, days) { return addDays(date, -((date.getDay() - weekStartDay(days) + 7) % 7)); }
+/** أيام الدراسة في أسبوع يبدأ بهذا التاريخ، بالترتيب */
+function weekDays(start, days) { return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(start, i)).filter(d => days.includes(d.getDay())); }
+
+/** بداية أول أسبوع: لو انتهت أيام الدراسة في أسبوع البداية (بداية يوم إجازة مثلاً) نبدأ من الأسبوع التالي */
+function firstWeekStart(start, days) {
+  const week = weekStart(start, days);
+  return weekDays(week, days).at(-1) < start ? addDays(week, 7) : week;
 }
 
+/** أسابيع الترم: { index, start: أول الأسبوع, days: أيام الدراسة, from/to: أول وآخر يوم دراسة } */
 function termWeeks(t) {
   if (!t?.start_date || !t?.end_date) return [];
-  const end = parseISO(t.end_date);
-  let sun = firstSunday(parseISO(t.start_date));
-  const weeks = [];
-  while (sun <= end && weeks.length < 60) {
-    const days = SCHOOL_DAYS.map(i => addDays(sun, i));
-    weeks.push({ index: weeks.length + 1, days, from: toISO(days[0]), to: toISO(days[4]) });
-    sun = addDays(sun, 7);
+  const days = termDays(t), weeks = [];
+  for (let start = firstWeekStart(parseISO(t.start_date), days); weeks.length < 60; start = addDays(start, 7)) {
+    const list = weekDays(start, days);
+    if (toISO(list[0]) > t.end_date) break;
+    weeks.push({ index: weeks.length + 1, start: toISO(start), days: list, from: toISO(list[0]), to: toISO(list.at(-1)) });
   }
   return weeks;
 }
 
-/** تاريخ نهاية الترم (خميس آخر أسبوع) من البداية وعدد الأسابيع */
-function termEndFromWeeks(startIso, weeks) {
-  return toISO(addDays(firstSunday(parseISO(startIso)), (weeks - 1) * 7 + 4));
+/** تاريخ نهاية الترم (آخر يوم دراسة في آخر أسبوع) من البداية وعدد الأسابيع */
+function termEndFromWeeks(startIso, weeks, days) {
+  return toISO(weekDays(addDays(firstWeekStart(parseISO(startIso), days), (weeks - 1) * 7), days).at(-1));
 }
 
-/** رقم الأسبوع الحالي داخل قائمة أسابيع */
+/** رقم الأسبوع الحالي (أو آخر أسبوع بدأ) داخل قائمة أسابيع */
 function currentWeekIndex(weeks) {
   const today = todayISO();
-  const i = weeks.findIndex(w => today >= w.from && dayNum(today) <= dayNum(w.from) + 6);
-  if (i >= 0) return i;
-  return weeks.length && today > weeks[weeks.length - 1].to ? weeks.length - 1 : 0;
+  return Math.max(0, weeks.filter(w => w.start <= today).length - 1);
+}
+
+/** أول يوم دراسة بعد اليوم داخل الترم، أو null */
+function nextSchoolDay(term) {
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(new Date(), i);
+    if (termDays(term).includes(d.getDay())) return term && toISO(d) >= term.start_date && toISO(d) <= term.end_date ? d : null;
+  }
+  return null;
 }
 
 /** الترم الذي يقع فيه اليوم، أو أقرب ترم بدأ بالفعل */

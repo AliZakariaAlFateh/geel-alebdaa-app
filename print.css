@@ -44,3 +44,8 @@
 .report-sheet .data-table tr { break-inside: avoid; }
 .report-sheet .badge { font-size: 10.5px; padding: 0 7px; line-height: 1.4; }
 .report-sheet.is-dense .data-table th, .report-sheet.is-dense .data-table td { padding: 3px 2px; font-size: 8.5px; }
+
+/* سند القبض */
+.report-sheet .receipt-table th { width: 34%; text-align: start; background: #eefaf9; }
+.report-sheet .receipt-table th, .report-sheet .receipt-table td { font-size: 13px; padding: 8px 12px; }
+.report-sheet h3 { font-size: 13px; margin: 12px 0 6px; }

@@ -10,11 +10,13 @@ async function initAdminPage() {
 
   // كل تبويب يظهر لمن يملك صلاحيته فقط
   const tabs = [...document.querySelectorAll('.tab-btn')].filter(b => {
-    const allowed = b.dataset.tab === 'logs' ? isDeveloper() : !b.dataset.permission || can(b.dataset.permission);
+    const allowed = b.dataset.tab === 'logs' ? isDeveloper()
+      : b.dataset.tab === 'staff-permissions' ? StaffPermissions.allowed() : !b.dataset.permission || can(b.dataset.permission);
     if (!allowed) b.remove();
     return allowed;
   });
   adminPanels.settings = new SettingsPanel();
+  if (StaffPermissions.allowed()) adminPanels['staff-permissions'] = new StaffPermissions('staff-permissions');
   if (isDeveloper()) adminPanels.logs = new ErrorLogPanel();
   createAdminTables();
   bindTermsAdmin();
@@ -108,6 +110,7 @@ function createAdminTables() {
       { label: 'البداية', value: t => fmtBoth(parseISO(t.start_date)) },
       { label: 'النهاية', value: t => fmtBoth(parseISO(t.end_date)) },
       { label: 'الأسابيع', value: t => termWeeks(t).length, num: true },
+      { label: 'أيام الدراسة', value: t => termDays(t).map(d => DAY_NAMES[d]).join('، ') },
       { label: 'حصص/يوم', value: t => t.periods_per_day, num: true }
     ],
     actions: t => rowButtons(['__editTerm', [t.id], 'btn-warning', 'pen', 'تعديل'], ['__delTerm', [t.id], 'btn-danger', 'trash-can', 'حذف'])
@@ -172,15 +175,17 @@ function openTermForm(term = null) {
 }
 
 function bindTermsAdmin() {
+  // الترم الجديد يأخذ أيام الدراسة من آخر ترم
+  const formTerm = () => _editingTerm || { school_days: _adminTerms.at(-1)?.school_days };
   // عدد الأسابيع ↔ تاريخ النهاية: تعديل أحدهما يحسب الآخر
   const syncEnd = () => {
     const weeks = parseInt($('term-weeks').value);
-    if ($('term-start').value && weeks > 0) $('term-end').value = termEndFromWeeks($('term-start').value, weeks);
+    if ($('term-start').value && weeks > 0) $('term-end').value = termEndFromWeeks($('term-start').value, weeks, termDays(formTerm()));
   };
   $('term-weeks').addEventListener('input', syncEnd);
   $('term-start').addEventListener('change', syncEnd);
   $('term-end').addEventListener('change', () => {
-    $('term-weeks').value = termWeeks({ start_date: $('term-start').value, end_date: $('term-end').value }).length || '';
+    $('term-weeks').value = termWeeks({ ...formTerm(), start_date: $('term-start').value, end_date: $('term-end').value }).length || '';
   });
   $('term-cancel').onclick = () => openTermForm();
   $('term-form').addEventListener('submit', async (e) => {
@@ -193,6 +198,7 @@ function bindTermsAdmin() {
     };
     if (!row.name || !row.start_date || !row.end_date) return toast('أكمل بيانات الترم', 'warning');
     if (row.end_date < row.start_date) return toast('تاريخ النهاية قبل البداية!', 'warning');
+    if (!_editingTerm) row.school_days = termDays(formTerm());
     const terms = _supabase.from('academic_terms');
     const { error } = await (_editingTerm ? terms.update(row).eq('id', _editingTerm.id).select('id').single() : terms.insert(row));
     if (error) return showError('تعذّر حفظ الترم', error);

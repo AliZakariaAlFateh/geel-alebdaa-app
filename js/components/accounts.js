@@ -11,9 +11,14 @@ async function createAccount({ full_name, email, password, role, phone = null, i
   if (roleErr) throw new Error(`تم إنشاء الحساب لكنه غير مفعّل: ${roleErr.message}`);
 }
 
-function showCredentials({ full_name, email, password }) {
+function randomPassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  return [...crypto.getRandomValues(new Uint32Array(12))].map(n => chars[n % chars.length]).join('') + '@7';
+}
+
+function showCredentials({ full_name, email, password }, title = 'تم إنشاء الحساب') {
   return Swal2.fire({
-    icon: 'success', title: 'تم إنشاء الحساب', confirmButtonText: 'تم', confirmButtonColor: BRAND, customClass: { popup: 'swal-rtl' },
+    icon: 'success', title, confirmButtonText: 'تم', confirmButtonColor: BRAND, customClass: { popup: 'swal-rtl' },
     html: `<p><b>الاسم:</b> ${esc(full_name)}</p><p><b>البريد:</b> <bdi dir="ltr">${esc(email)}</bdi></p>
       <p><b>كلمة المرور:</b> <code dir="ltr">${esc(password)}</code></p>`
   });
@@ -61,6 +66,11 @@ class AccountsTable {
     return a.id !== me.id && !a.is_owner && !a.suspended_by_platform && (a.role !== 'admin' || me.role === 'admin');
   }
 
+  /** نفس قواعد reset_user_password في قاعدة البيانات */
+  static canResetPassword(a) {
+    return a.id !== Access.profile.id && ['developer', 'admin'].includes(Access.profile.role) && AccountsTable.canManage(a);
+  }
+
   setRows(accounts) { this.accounts = accounts; this.table.setRows(accounts); }
 
   actions(a) {
@@ -68,6 +78,7 @@ class AccountsTable {
       `<button type="button" class="btn btn-sm ${cls}" data-do="${action}" data-account="${a.id}">${icon(iconName)} ${label}</button>`;
     if (!AccountsTable.canManage(a)) return a.id === Access.profile.id ? btn('edit', 'btn-warning', 'pen', 'تعديل') : '<span class="muted">—</span>';
     return btn('edit', 'btn-warning', 'pen', 'تعديل')
+      + (AccountsTable.canResetPassword(a) ? btn('resetPassword', 'btn-secondary', 'key', 'كلمة المرور') : '')
       + (AccountsTable.isOn(a) ? btn('toggle', 'btn-secondary', 'user-lock', 'إيقاف') : btn('toggle', 'btn-secondary', 'user-check', 'تفعيل'))
       + (isDeveloper() && a.role === 'admin' ? btn('toggleOwner', 'btn-secondary', 'crown', a.is_owner ? 'إلغاء الملكية' : 'صاحب المنصة') : '')
       + btn('remove', 'btn-danger', 'trash-can', 'حذف');
@@ -84,6 +95,26 @@ class AccountsTable {
           ? [{ key: 'role', label: 'الدور', type: 'select', value: a.role, options: roles.map(r => ({ value: r, label: ROLE_LABELS[r] })) }] : [])
       ]
     });
+  }
+
+  async resetPassword(a) {
+    const { value: password } = await Swal2.fire({
+      title: `كلمة مرور جديدة لـ ${esc(a.full_name)}`, customClass: { popup: 'swal-rtl' },
+      html: `<p class="muted">اتركها كما هي أو اكتب غيرها (8 أحرف على الأقل). الكلمة القديمة تتوقف، ويحتاج صاحب الحساب للدخول من جديد.</p>
+        <div class="form-group"><label for="reset-pass">كلمة المرور الجديدة</label>
+          <input id="reset-pass" class="form-control" dir="ltr" autocomplete="off" placeholder=" " value="${randomPassword()}"></div>`,
+      showCancelButton: true, confirmButtonText: `${icon('key')} تعيين`, cancelButtonText: 'إلغاء', confirmButtonColor: BRAND, cancelButtonColor: '#64748b',
+      preConfirm: () => {
+        const value = $('reset-pass').value.trim();
+        if (value.length < 8) { Swal2.showValidationMessage('8 أحرف على الأقل'); return false; }
+        return value;
+      }
+    });
+    if (!password) return;
+    try {
+      await callRpc('reset_user_password', { p_user_id: a.id, p_password: password });
+    } catch (e) { return showError('تعذّر تعيين كلمة المرور', e); }
+    showCredentials({ ...a, password }, 'تم تعيين كلمة المرور');
   }
 
   async toggle(a) {

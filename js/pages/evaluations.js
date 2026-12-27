@@ -29,9 +29,9 @@ class EvaluationsPage {
     const terms = await fetchTerms();
     const today = todayISO();
     // الأحدث أولاً، وبدون أسابيع قادمة
-    this.weeks = terms.flatMap(t => termWeeks(t).map(w => ({ ...w, term: t.name }))).filter(w => w.from <= today).reverse();
+    this.weeks = terms.flatMap(t => termWeeks(t).map(w => ({ ...w, term: t.name }))).filter(w => w.start <= today).reverse();
     $('ev-week').innerHTML = this.weeks.map(w =>
-      `<option value="${w.from}">${esc(w.term)} — الأسبوع ${w.index} (${fmtShort(w.days[0])} – ${fmtShort(w.days[4])})</option>`).join('');
+      `<option value="${w.start}">${esc(w.term)} — الأسبوع ${w.index} (${fmtShort(w.days[0])} – ${fmtShort(w.days.at(-1))})</option>`).join('');
     this.week = $('ev-week').value;
 
     $('ev-week').onchange = async () => {

@@ -771,3 +771,47 @@ select.form-control.is-open { border-color: var(--primary); box-shadow: inset 0 
 a.stat { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
 a.stat:hover { border-color: var(--primary-200); box-shadow: var(--shadow); }
 a.stat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- متابعة المعلمين أسبوعاً بأسبوع ---------- */
+.week-cell { min-width: 32px; padding: 4px 6px; border: 0; border-radius: 8px; font: inherit; font-weight: 800; cursor: pointer; }
+.week-cell:hover { outline: 2px solid var(--primary); }
+.week-cell.is-done { background: var(--success-50); color: var(--success); }
+.week-cell.is-part { background: var(--warning-50); color: #8a5a00; }
+.week-cell.is-none { background: var(--danger-50); color: var(--danger); }
+
+/* ---------- حسابي وهوية المؤسسة ---------- */
+.user-link { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 6px; border-radius: 12px; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.user-link:hover { background: rgba(255,255,255,.14); }
+.user-avatar { overflow: hidden; }
+.user-avatar img, .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-head { display: flex; align-items: center; gap: 16px; text-align: start; margin-bottom: 14px; }
+.account-head .row-actions { margin-top: 8px; justify-content: flex-start; }
+.account-avatar { width: 84px; height: 84px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 32px; font-weight: 800; background: var(--primary-50); color: var(--primary-800); border: 2px solid var(--primary-200); }
+.branding-form { display: grid; grid-template-columns: 190px 1fr; gap: 24px; align-items: start; }
+.branding-logo { display: grid; gap: 8px; justify-items: center; }
+.branding-logo img { width: 150px; height: 150px; object-fit: contain; padding: 10px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+@media (max-width: 640px) { .branding-form { grid-template-columns: 1fr; } }
+
+/* ---------- المصروفات ---------- */
+.dt-summary { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 12px; border-radius: 10px; background: var(--primary-50); color: var(--primary-800); }
+.txt-void { text-decoration: line-through; color: var(--muted); }
+.chip-btn { border: 1px solid var(--primary-200); cursor: pointer; font: inherit; font-weight: 700; }
+.chip-btn:hover { background: var(--primary-100); }
+.check-line { display: flex; align-items: center; gap: 8px; font-weight: 700; min-height: 46px; }
+.fee-bar { display: inline-block; vertical-align: middle; width: 80px; height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.fee-bar i { display: block; height: 100%; background: var(--success); }
+.fee-lines { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px; }
+.fee-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.fee-line:last-child { border-bottom: 0; }
+.fee-installment { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 12px; align-items: start; }
+.fee-installment .btn { margin-top: 5px; }
+.data-table tfoot th { background: var(--primary-50); color: var(--primary-800); border-top: 2px solid var(--primary-200); }
+@media (max-width: 640px) { .fee-installment { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); margin-bottom: 16px; } .fee-installment .btn { margin: 0 0 16px; } }
+
+/* ---------- الإرسال بالواتساب ---------- */
+.btn-whatsapp { background: #128c4a; color: #fff; }
+.btn-whatsapp:hover { background: #0d6f3a; }
+.shared-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; }
+.shared-head img { width: 52px; height: 52px; object-fit: contain; }
+.shared-head .btn { margin-inline-start: auto; }
+.shared-certificate { max-width: 860px; }

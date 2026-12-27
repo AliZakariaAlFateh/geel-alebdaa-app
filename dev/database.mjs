@@ -1,5 +1,6 @@
 // database.mjs — قاعدة PostgreSQL محلية: تطبيق ملفات database/migrations بالترتيب، مرة واحدة لكل ملف
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,13 +16,27 @@ export const migrationFiles = () => fs.readdirSync(MIGRATIONS).filter(f => f.end
 /** dataDir فارغ = قاعدة مؤقتة في الذاكرة (للاختبارات) */
 export async function openDatabase(dataDir) {
   // نفس شكل القيم الذي يرجعه Supabase: التاريخ نص، والأرقام أرقام
-  const db = await PGlite.create({ dataDir, parsers: { 1082: v => v, 1700: Number, 20: Number } });
+  const db = await PGlite.create({ dataDir, extensions: { pgcrypto }, parsers: { 1082: v => v, 1700: Number, 20: Number } });
   const { rows } = await db.query(`select to_regnamespace('auth') is null as is_new`);
   if (rows[0].is_new) {
     await db.exec(readSql(DB_DIR, 'local_auth.sql'));
     await db.exec('create schema dev; create table dev.migrations (name text primary key, applied_at timestamptz default now())');
   }
+  // نفس مكان pgcrypto وعمود كلمة المرور في Supabase (reset_user_password تعتمد عليهما)
+  await db.exec(`create schema if not exists extensions; create extension if not exists pgcrypto schema extensions;
+    alter table auth.users add column if not exists encrypted_password text;`);
   return db;
+}
+
+/** كلمة المرور المعيّنة من المنصة (bcrypt مثل Supabase) لها الأولوية على كلمة المرور التجريبية */
+export async function verifyPassword(db, user, password) {
+  if (!user.encrypted_password) return checkPassword(password, user.password_hash);
+  const { rows } = await db.query('select extensions.crypt($1, $2) = $2 as ok', [String(password), user.encrypted_password]);
+  return rows[0].ok;
+}
+
+export async function setPassword(db, id, password) {
+  await db.query(`update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 6)) where id = $1`, [id, password]);
 }
 
 export async function migrate(db) {

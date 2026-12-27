@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a6b45">
+  <script src="js/core/theme.js"></script>
+  <title>المصروفات الدراسية — مدارس جيل الإبداع</title>
+  <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="print.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body data-page="fees">
+  <div id="app-shell"></div>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>المصروفات الدراسية</h1>
+        <p>رسوم كل طالب وما سدده وما تبقى عليه، مع سندات القبض وتقارير التحصيل.</p>
+      </div>
+      <div class="form-group" style="min-width:230px; margin:0;"><label for="fee-year">السنة الدراسية</label><select id="fee-year" class="form-control"></select></div>
+    </div>
+    <div class="hint" id="fee-empty" style="margin-bottom:14px;" hidden></div>
+    <div class="stats" id="fee-stats"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="accounts"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> الطلاب والسداد</button>
+      <button class="tab-btn" data-tab="reports"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> التقارير</button>
+      <button class="tab-btn" data-tab="receipts"><i class="fa-solid fa-receipt" aria-hidden="true"></i> سندات القبض</button>
+      <button class="tab-btn" data-tab="setup" hidden><i class="fa-solid fa-gear" aria-hidden="true"></i> إعدادات الرسوم</button>
+    </div>
+
+    <div class="tab-panel active" data-panel="accounts">
+      <section class="card"><div id="fee-accounts"></div></section>
+    </div>
+
+    <!-- ============ التقارير ============ -->
+    <div class="tab-panel" data-panel="reports">
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">المطلوب والمدفوع والمتبقي</h3><div id="frep-groups-export" class="row-actions"></div></div>
+        <div class="grid-3">
+          <div class="form-group"><label for="frep-group">التجميع حسب</label>
+            <select id="frep-group" class="form-control"><option value="stage">المرحلة</option><option value="grade" selected>الصف</option><option value="class">الفصل</option></select></div>
+          <div class="form-group"><label for="frep-stage">المرحلة</label><select id="frep-stage" class="form-control"></select></div>
+        </div>
+        <div class="table-scroll"><div id="frep-groups"></div></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">تحصيل الدفعات</h3><div id="frep-installments-export" class="row-actions"></div></div>
+        <div class="table-scroll"><div id="frep-installments"></div></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">حركة التحصيل الشهرية</h3><div id="frep-months-export" class="row-actions"></div></div>
+        <div class="table-scroll"><div id="frep-months"></div></div>
+      </section>
+    </div>
+
+    <!-- ============ السندات ============ -->
+    <div class="tab-panel" data-panel="receipts">
+      <section class="card">
+        <div class="grid-3">
+          <div class="form-group"><label for="rec-from">من تاريخ</label><input type="date" id="rec-from" class="form-control"></div>
+          <div class="form-group"><label for="rec-to">إلى تاريخ</label><input type="date" id="rec-to" class="form-control"></div>
+        </div>
+        <div id="fee-receipts"></div>
+      </section>
+    </div>
+
+    <!-- ============ الإعدادات ============ -->
+    <div class="tab-panel" data-panel="setup">
+      <form id="fs-form" novalidate>
+        <section class="card">
+          <h3>السنة الدراسية</h3>
+          <div class="grid-3">
+            <div class="form-group"><label for="fs-year">تعديل سنة أو إضافة جديدة</label><select id="fs-year" class="form-control"></select></div>
+            <div class="form-group"><label for="fs-name">اسم السنة</label><input type="text" id="fs-name" class="form-control" maxlength="60" placeholder="مثال: 1448 هـ"></div>
+            <div class="form-group"><label for="fs-currency">العملة</label><input type="text" id="fs-currency" class="form-control" maxlength="10" placeholder=" "></div>
+            <div class="form-group"><label for="fs-start">بداية السنة</label><input type="date" id="fs-start" class="form-control"></div>
+            <div class="form-group"><label for="fs-end">نهاية السنة</label><input type="date" id="fs-end" class="form-control"></div>
+            <label class="check-line"><input type="checkbox" class="chk" id="fs-current"> السنة الحالية (كل طالب مفعّل يُضاف لها تلقائياً)</label>
+          </div>
+        </section>
+        <section class="card">
+          <h3>رسوم كل صف</h3>
+          <p class="muted" style="margin-top:-6px;">الرسوم السنوية للطالب في كل صف. الخصومات والرسوم الإضافية تُسجل لكل طالب من كشف حسابه.</p>
+          <div class="grid-3" id="fs-grades"></div>
+        </section>
+        <section class="card">
+          <h3>دفعات السداد</h3>
+          <p class="muted" style="margin-top:-6px;">كل دفعة نسبة من صافي رسوم الطالب. من لم يسددها بعد موعدها يظهر «متأخر».</p>
+          <div class="row-actions" style="margin-bottom:16px;"><span class="muted">تقسيم سريع:</span>
+            <button type="button" class="btn btn-sm btn-secondary" data-split="1">دفعة واحدة</button><button type="button" class="btn btn-sm btn-secondary" data-split="2">دفعتان</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-split="3">3 دفعات</button><button type="button" class="btn btn-sm btn-secondary" data-split="4">4 دفعات</button>
+          </div>
+          <div id="fs-installments"></div>
+          <div class="row-actions"><button type="button" class="btn btn-sm btn-ghost" id="fs-add"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة دفعة</button><b id="fs-total"></b></div>
+          <button class="btn" type="submit" style="margin-top:16px;"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ إعدادات الرسوم</button>
+        </section>
+      </form>
+    </div>
+  </main>
+
+  <div id="print-area"></div>
+
+  <script src="js/core/logger.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/access.js"></script>
+  <script src="js/core/search-select.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/excel.js"></script>
+  <script src="js/core/export.js"></script>
+  <script src="js/core/image.js"></script>
+  <script src="js/core/branding.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/components/my-account.js"></script>
+  <script src="js/components/data-table.js"></script>
+  <script src="js/core/whatsapp.js"></script>
+  <script src="js/pages/fees-reports.js"></script>
+  <script src="js/pages/fees-setup.js"></script>
+  <script src="js/pages/fees.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

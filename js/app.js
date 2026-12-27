@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     dashboard:    () => new GradebookPage().init(),
     attendance:   () => new AttendancePage().init(),
     evaluations:  () => new EvaluationsPage().init(),
+    followup:     () => new FollowupPage().init(),
+    fees:         () => new FeesPage().init(),
+    'shared-certificate': () => initSharedCertificate(),
     certificates: () => initCertificatesPage()
   };
   try {

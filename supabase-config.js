@@ -13,6 +13,9 @@ const ENVIRONMENTS = {
 };
 const IS_DEV = window.APP_ENV === 'development';
 const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+// رابط الموقع في الرسائل المرسلة لأولياء الأمور. الموقع المفتوح كملف من الجهاز لا رابط له، فنستخدم رابط الموقع المنشور.
+const SITE_URL = IS_LOCAL && !IS_DEV ? 'https://geel-alebdaa-app.vercel.app/' : new URL('.', location.href).href;
+
 const { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } = ENVIRONMENTS[IS_DEV ? 'development' : 'production'];
 
 const _supabase = Logger.instrument(supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));

@@ -40,7 +40,7 @@ class AttendanceReports {
   onTermChange() {
     const { weeks, weekIdx, terms } = this.page;
     $('rep-week').innerHTML = weeks.map((w, i) =>
-      `<option value="${i}">الأسبوع ${w.index}: ${fmtShort(w.days[0])} – ${fmtShort(w.days[4])}</option>`).join('');
+      `<option value="${i}">الأسبوع ${w.index}: ${fmtShort(w.days[0])} – ${fmtShort(w.days.at(-1))}</option>`).join('');
     $('rep-week').value = String(weekIdx);
     $('rep-month').innerHTML = AttendanceReports.months(terms).map(m => `<option value="${m.key}">${esc(m.label)}</option>`).join('');
     const thisMonth = todayISO().slice(0, 7);
@@ -189,12 +189,14 @@ class AttendanceReports {
     const totals = (s) => [s.sum.present, s.sum.absent, s.sum.late, s.sum.partial, s.sum.excused];
     const totalHead = ['حضور', 'غياب', 'تأخير', 'غياب جزئي', 'بعذر'];
     if (period.type === 'weekly') {
+      // أيام الدراسة + أي يوم فيه رصد قديم قبل تغيير أيام الدراسة
+      const days = [...new Set([...period.week.days.map(toISO), ...students.flatMap(s => Object.keys(s.days))])].sort();
       return {
-        head: ['الطالب', ...period.week.days.map(d => ({ text: DAY_NAMES[d.getDay()], sub: `${fmtShort(d)} | ${fmtHijriShort(d)}` })), ...totalHead],
+        head: ['الطالب', ...days.map(parseISO).map(d => ({ text: DAY_NAMES[d.getDay()], sub: `${fmtShort(d)} | ${fmtHijriShort(d)}` })), ...totalHead],
         rows: students.map(s => [
           { text: s.name, id: s.id },
-          ...period.week.days.map(d => {
-            const day = s.days[toISO(d)];
+          ...days.map(d => {
+            const day = s.days[d];
             return day ? chip(day.status, day.status === 'partial' ? ` ${day.a}/${day.n}` : '') : none;
           }),
           ...totals(s)

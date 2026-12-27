@@ -31,8 +31,8 @@ function reportSheet({ title, meta, table, dense = false }) {
   return `
     <section class="report-sheet ${dense ? 'is-dense' : ''}">
       <header class="report-head">
-        <img src="Images/logo-Geel_Ebdaa_3.png" alt="">
-        <div><h1>مدارس جيل الإبداع</h1><h2>${esc(title)}</h2></div>
+        <img src="${esc(Brand.logo)}" alt="">
+        <div><h1>${esc(Brand.name)}</h1><h2>${esc(title)}</h2></div>
         <img src="Images/Logo_Minister_Education_Sudia_With_Vision.jpg" alt="">
       </header>
       <div class="report-meta">${meta.map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join('')}</div>
