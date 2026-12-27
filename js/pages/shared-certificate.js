@@ -12,12 +12,13 @@ async function initSharedCertificate() {
 
   Object.assign(termNames, data.terms);
   await Brand.load();
-  const html = certHtml(data.grades);
+  const html = studentCertificates(data.grades);
   root.innerHTML = html;
+  await Brand.fillImages(root);
   // على الجوال: تصغير الشهادة لعرض الشاشة
-  const card = root.querySelector('.certificate-card');
-  const fit = () => { card.style.zoom = Math.min(1, root.clientWidth / 800); };
-  card.style.width = '800px';
+  const cards = [...root.querySelectorAll('.certificate-card')];
+  const fit = () => cards.forEach(card => { card.style.zoom = Math.min(1, root.clientWidth / 800); });
+  cards.forEach(card => { card.style.width = '800px'; });
   fit();
   window.addEventListener('resize', fit);
   $('certificate-print').hidden = false;

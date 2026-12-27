@@ -7,19 +7,21 @@ class CertificateSender {
   /** grades = صفوف الدرجات المعروضة؛ كل طالب يظهر مرة واحدة */
   async open(grades) {
     this.term = $('f-term').value;
+    this.exam = $('f-exam').value;
+    this.label = [this.term ? termLabel(this.term) : 'كل الترمات', examLabel(this.exam)].filter(Boolean).join(' — ');
     this.students = [...new Map(grades.map(g => [g.student_id, { id: g.student_id, name: g.students?.full_name || '', phone: g.students?.guardian_phone }])).values()];
     if (!this.students.length) return toast('اعرض الشهادات أولاً', 'warning');
     if (this.students.length > CertificateSender.MAX) return toast(`القائمة ${this.students.length} طالب — اختر الفصل أولاً`, 'warning');
     let links;
     try {
-      links = await callRpc('get_certificate_links', { p_student_ids: this.students.map(s => s.id), p_term: this.term });
+      links = await callRpc('get_certificate_links', { p_student_ids: this.students.map(s => s.id), p_term: this.term, p_exam: this.exam });
     } catch (e) { return showError('تعذّر تجهيز الروابط', e); }
     this.students = this.students.map(s => ({ ...s, ...links.find(l => l.student_id === s.id) }));
 
     const missing = this.students.filter(s => !s.phone).length;
     Swal2.fire({
       title: 'إرسال الشهادات بالواتساب', width: 760, showConfirmButton: false, showCloseButton: true, customClass: { popup: 'swal-rtl' },
-      html: `<p class="muted">شهادة كل المواد — ${this.term ? esc(termLabel(this.term)) : 'كل الترمات'}. يفتح واتساب برسالة جاهزة لكل ولي أمر، وأنت تضغط إرسال داخله.</p>
+      html: `<p class="muted">شهادة كل المواد — ${esc(this.label)}. يفتح واتساب برسالة جاهزة لكل ولي أمر، وأنت تضغط إرسال داخله.</p>
         ${missing ? `<p class="hint">${icon('triangle-exclamation')} ${missing} طالب بدون جوال ولي أمر — أضفه من لوحة التحكم.</p>` : ''}
         <div class="row-actions" style="justify-content:center; margin-bottom:12px;">
           <button type="button" class="btn btn-whatsapp" id="cs-next">${icon('paper-plane')} إرسال التالي</button><b id="cs-progress"></b></div>
@@ -50,7 +52,7 @@ class CertificateSender {
   static link(s) { return `${SITE_URL}certificate.html#${s.token}`; }
 
   message(s) {
-    return `السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: ${s.name}\nيسر ${Brand.name} إرسال شهادة ${this.term ? termLabel(this.term) : 'الطالب'}:\n${CertificateSender.link(s)}\n`
+    return `السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: ${s.name}\nيسر ${Brand.name} إرسال شهادة ${this.term || this.exam ? this.label : 'الطالب'}:\n${CertificateSender.link(s)}\n`
       + 'الرابط خاص بكم وصالح لمدة 90 يوماً، ويمكن حفظ الشهادة منه بصيغة PDF.';
   }
 

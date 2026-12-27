@@ -60,7 +60,8 @@ function getImportColumns(type) {
         { key: 'name', label: 'اسم المادة', type: 'text' },
         { key: 'max_score', label: 'الدرجة القصوى للاختبار', type: 'number' },
         { key: 'absence_max_score', label: 'الدرجة القصوى للغياب', type: 'number' },
-        { key: 'participation_max_score', label: 'الدرجة القصوى للمشاركة', type: 'number' }
+        { key: 'participation_max_score', label: 'الدرجة القصوى للمشاركة', type: 'number' },
+        ...(can('final') ? [{ key: 'final_max_score', label: 'الدرجة القصوى للنهائي', type: 'number' }] : [])
       ];
     case 'teachers':
       return [
@@ -287,7 +288,8 @@ async function importSubjects(rows) {
       max_score: parseFloat(r.max_score) || 100,
       absence_max_score: parseFloat(r.absence_max_score) || 0,
       // القوالب القديمة ليس بها عمود المشاركة
-      participation_max_score: Number.isNaN(parseFloat(r.participation_max_score)) ? 5 : parseFloat(r.participation_max_score)
+      participation_max_score: Number.isNaN(parseFloat(r.participation_max_score)) ? 5 : parseFloat(r.participation_max_score),
+      final_max_score: parseFloat(r.final_max_score) || parseFloat(r.max_score) || 100
     });
   });
   if (!toInsert.length) return { inserted: 0, skipped: rows.length, errors };
@@ -399,8 +401,8 @@ function bindExcelImports() {
 
   $('subjects-template-btn')?.addEventListener('click', () => {
     downloadTemplate('قالب_المواد.xlsx',
-      ['name', 'max_score', 'absence_max_score', 'participation_max_score'],
-      ['رياضيات', 100, 5, 5]);
+      ['name', 'max_score', 'absence_max_score', 'participation_max_score', ...(can('final') ? ['final_max_score'] : [])],
+      ['رياضيات', 100, 5, 5, ...(can('final') ? [100] : [])]);
   });
   $('subjects-import-btn')?.addEventListener('click', async () => {
     const f = $('subjects-excel').files[0];

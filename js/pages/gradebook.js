@@ -6,6 +6,7 @@ const GRADE_PARTS = [
   { key: 'absence_score',       label: 'الغياب',   max: 'absence_max_score',       bulk: 'bulk-absence',       auto: 'absence_auto',       manual: 'absence_manual' },
   { key: 'participation_score', label: 'المشاركة', max: 'participation_max_score', bulk: 'bulk-participation', auto: 'participation_auto', manual: 'participation_manual' }
 ];
+const FINAL_PARTS = [{ key: 'score', label: 'الاختبار النهائي', max: 'final_max_score', bulk: 'bulk-score' }];
 
 class GradebookPage {
   constructor() { this.students = []; this.token = 0; this.dirty = false; }
@@ -20,8 +21,10 @@ class GradebookPage {
 
     const terms = await fetchTerms();
     fillTermSelect($('term'), terms);
+    fillExamSelect($('exam'));
     const now = currentTerm(terms);
-    if (now) $('term').value = now.code;
+    if (now) { $('term').value = now.code; $('exam').value = currentExam(now); }
+    this.terms = terms;
 
     this.picker = new ClassPicker({
       ids: { stage: 'stage', grade: 'grade', cls: 'class', subject: 'subject' },
@@ -35,12 +38,14 @@ class GradebookPage {
       return;
     }
 
-    this.term = $('term').value;
-    $('term').onchange = async () => {
-      if (!await this.confirmLeave()) { $('term').value = this.term; return; }
-      this.term = $('term').value;
-      this.load();
-    };
+    ['term', 'exam'].forEach(key => {
+      this[key] = $(key).value;
+      $(key).onchange = async () => {
+        if (!await this.confirmLeave()) { $(key).value = this[key]; return; }
+        this[key] = $(key).value;
+        this.load();
+      };
+    });
     $('save-all-btn').onclick = () => this.save();
     $('print-btn').onclick = () => this.printClass();
     $('bulk-fill-btn').onclick = () => this.bulkFill();
@@ -61,7 +66,19 @@ class GradebookPage {
     return confirmDialog('لديك درجات غير محفوظة', 'سيتم فقد التعديلات إذا تابعت.', 'تابع بدون حفظ');
   }
 
+  /** خانات الدرجة في الفترة المختارة */
+  get parts() { return this.exam === 'final' ? FINAL_PARTS : GRADE_PARTS; }
+
+  showExam() {
+    const period = termPeriods(this.terms.find(t => t.code === this.term)).find(p => p.exam === this.exam);
+    $('exam-hint').textContent = this.exam === 'final' ? 'الاختبار النهائي درجة واحدة لكل مادة، بدون غياب ومشاركة.'
+      : period ? `الغياب والمشاركة محسوبان من ${fmtDates(period.from)} إلى ${fmtDates(period.to)}.` : '';
+    GRADE_PARTS.forEach(p => { $(p.bulk).closest('.form-group').hidden = !this.parts.some(x => x.bulk === p.bulk); });
+    $('auto-fill-btn').hidden = this.exam === 'final';
+  }
+
   async load() {
+    this.showExam();
     const area = $('students-area');
     const { classId, subjectId } = this.picker;
     this.dirty = false;
@@ -71,7 +88,7 @@ class GradebookPage {
     const token = ++this.token;
     area.innerHTML = emptyState('spinner', 'جاري التحميل...');
     try {
-      const rows = await callRpc('get_class_gradebook', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term });
+      const rows = await callRpc('get_class_gradebook', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term, p_exam: this.exam });
       if (token !== this.token) return;
       this.students = rows;
     } catch (e) {
@@ -86,12 +103,12 @@ class GradebookPage {
   render() {
     const area = $('students-area');
     if (!this.students.length) { area.innerHTML = emptyState('users-slash', 'لا يوجد طلاب في هذا الفصل'); return; }
-    const totalMax = GRADE_PARTS.reduce((t, p) => t + this.maxOf(p), 0);
+    const totalMax = this.parts.reduce((t, p) => t + this.maxOf(p), 0);
     area.innerHTML = `
       <table class="data-table grade-table">
         <thead><tr>
           <th style="width:40px;">#</th><th>اسم الطالب</th>
-          ${GRADE_PARTS.map(p => `<th>${p.label} <small>من ${this.maxOf(p)}</small></th>`).join('')}
+          ${this.parts.map(p => `<th>${p.label} <small>من ${this.maxOf(p)}</small></th>`).join('')}
           <th class="num">المجموع <small>من ${totalMax}</small></th>
           ${this.canPrint ? '<th>طباعة</th>' : ''}
         </tr></thead>
@@ -99,8 +116,8 @@ class GradebookPage {
           <tr data-sid="${s.student_id}">
             <td>${i + 1}</td>
             <td>${StudentCard.link(s.student_id, s.full_name)}
-              <small class="muted row-sub">${s.sessions ? `غياب ${s.absent} • أنشطة ${s.activities} • ${s.sessions} حصة` : 'لا يوجد رصد حضور'}</small></td>
-            ${GRADE_PARTS.map(p => this.inputHtml(s, p)).join('')}
+              <small class="muted row-sub">${this.exam === 'final' ? '' : s.sessions ? `غياب ${s.absent} • أنشطة ${s.activities} • ${s.sessions} حصة` : 'لا يوجد رصد حضور'}</small></td>
+            ${this.parts.map(p => this.inputHtml(s, p)).join('')}
             <td class="num"><b class="row-total"></b></td>
             ${this.canPrint ? `<td><button type="button" class="btn btn-sm btn-secondary" data-print="${s.student_id}">${icon('print')} شهادة</button></td>` : ''}
           </tr>`).join('')}
@@ -120,11 +137,11 @@ class GradebookPage {
   exportTable() {
     return {
       title: 'كشف الدرجات',
-      meta: [['الفصل', this.picker.className], ['المادة', this.picker.subject?.name || ''], ['الترم', $('term').selectedOptions[0]?.text || '']],
-      head: ['الطالب', ...GRADE_PARTS.map(p => `${p.label} (من ${this.picker.subject ? this.maxOf(p) : 0})`), 'المجموع'],
+      meta: [['الفصل', this.picker.className], ['المادة', this.picker.subject?.name || ''], ['الترم', $('term').selectedOptions[0]?.text || ''], ['الفترة', examLabel(this.exam)]],
+      head: ['الطالب', ...this.parts.map(p => `${p.label} (من ${this.picker.subject ? this.maxOf(p) : 0})`), 'المجموع'],
       rows: this.rows().map(tr => [
         this.student(tr).full_name,
-        ...GRADE_PARTS.map(p => { const v = this.input(tr, p).value; return v === '' ? null : Number(v); }),
+        ...this.parts.map(p => { const v = this.input(tr, p).value; return v === '' ? null : Number(v); }),
         tr.querySelector('.row-total').textContent
       ])
     };
@@ -142,10 +159,10 @@ class GradebookPage {
   }
 
   refreshRow(tr) {
-    const values = GRADE_PARTS.map(p => this.input(tr, p)).filter(el => el.value !== '');
+    const values = this.parts.map(p => this.input(tr, p)).filter(el => el.value !== '');
     tr.querySelector('.row-total').textContent =
       values.length ? Math.round(values.reduce((t, el) => t + Number(el.value), 0) * 100) / 100 : '—';
-    GRADE_PARTS.filter(p => p.auto).forEach(p => {
+    this.parts.filter(p => p.auto).forEach(p => {
       const auto = this.student(tr)[p.auto];
       const manual = this.isManual(tr, p);
       const tag = this.input(tr, p).nextElementSibling;
@@ -170,7 +187,7 @@ class GradebookPage {
   }
 
   bulkFill() {
-    const wanted = GRADE_PARTS.map(p => ({ p, value: $(p.bulk).value })).filter(x => x.value !== '');
+    const wanted = this.parts.map(p => ({ p, value: $(p.bulk).value })).filter(x => x.value !== '');
     if (!wanted.length) return toast('اكتب قيمة في أحد الحقول أولاً', 'warning');
     if (!this.students.length) return toast('اختر الفصل والمادة أولاً', 'warning');
     const bad = wanted.find(({ p, value }) => Number(value) < 0 || Number(value) > this.maxOf(p));
@@ -180,14 +197,14 @@ class GradebookPage {
       el.value = value;
       this.touch(el);
     }));
-    GRADE_PARTS.forEach(p => { $(p.bulk).value = ''; });
+    this.parts.forEach(p => { $(p.bulk).value = ''; });
     toast('تم ملء الحقول — اضغط حفظ الكل لتثبيتها', 'success');
   }
 
   /** يرجع الغياب والمشاركة للقيم المحسوبة لكل الطلاب */
   useAuto() {
     if (!this.students.some(s => s.sessions)) return toast('لا يوجد رصد حضور لهذه المادة في هذا الترم بعد', 'warning');
-    this.rows().forEach(tr => GRADE_PARTS.filter(p => p.auto).forEach(p => {
+    this.rows().forEach(tr => this.parts.filter(p => p.auto).forEach(p => {
       const auto = this.student(tr)[p.auto];
       if (auto === null) return;
       const el = this.input(tr, p);
@@ -202,12 +219,12 @@ class GradebookPage {
     if (!this.students.length) return toast('اختر الفصل والمادة أولاً', 'warning');
     const rows = this.rows().map(tr => ({
       student_id: tr.dataset.sid,
-      ...Object.fromEntries(GRADE_PARTS.map(p => [p.key, this.input(tr, p).value])),
-      ...Object.fromEntries(GRADE_PARTS.filter(p => p.auto).map(p => [p.manual, this.isManual(tr, p)]))
+      ...Object.fromEntries(this.parts.map(p => [p.key, this.input(tr, p).value])),
+      ...Object.fromEntries(this.parts.filter(p => p.auto).map(p => [p.manual, this.isManual(tr, p)]))
     }));
     loadingDialog('جاري حفظ الدرجات...');
     try {
-      await callRpc('save_grades_bulk', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term, p_rows: rows });
+      await callRpc('save_grades_bulk', { p_class_id: classId, p_subject_id: subjectId, p_term: this.term, p_rows: rows, p_exam: this.exam });
       await closeDialog();
     } catch (e) { await closeDialog(); return showError('فشل الحفظ', e); }
     toast(`تم حفظ درجات ${rows.length} طالب`, 'success');
@@ -224,7 +241,7 @@ class GradebookPage {
     if (this.dirty) return toast('احفظ الدرجات أولاً ثم اطبع', 'warning');
     try {
       const rows = await fetchAllRows(() => filter(_supabase.from('grades').select(CERT_SELECT))
-        .eq('subject_id', subjectId).eq('term', this.term).order('id'));
+        .eq('subject_id', subjectId).eq('term', this.term).eq('exam', this.exam).order('id'));
       if (!rows.length) return toast(emptyMsg, 'warning');
       rows.sort(byStudentName);
       await safePrint(rows.map(g => certHtml([g])).join(''), { title: certFileName(rows) });

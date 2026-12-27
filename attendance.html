@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0a6b45">
   <script src="js/core/theme.js"></script>
   <title>الحضور والغياب — مدارس جيل الإبداع</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +17,7 @@
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
 <body data-page="attendance">
   <div id="app-shell"></div>
@@ -112,11 +113,21 @@
             <select id="rep-type" class="form-control">
               <option value="daily">يومي</option>
               <option value="weekly" selected>أسبوعي</option>
+              <option value="weeks">من أسبوع إلى أسبوع</option>
               <option value="monthly">شهري</option>
+              <option value="p1">الفترة الأولى</option>
+              <option value="p2">الفترة الثانية</option>
               <option value="term">الترم كاملاً</option>
               <option value="yearly">سنوي</option>
               <option value="custom">فترة محددة</option>
             </select></div>
+          <div class="form-group" id="rep-view-group"><label for="rep-view">شكل التقرير</label>
+            <select id="rep-view" class="form-control">
+              <option value="summary">مختصر (مجاميع)</option>
+              <option value="detail">تفصيلي يوم بيوم (كشف تحضير)</option>
+            </select></div>
+          <div class="form-group" data-rep-for="weeks"><label for="rep-week-from">من الأسبوع</label><select id="rep-week-from" class="form-control"></select></div>
+          <div class="form-group" data-rep-for="weeks"><label for="rep-week-to">إلى الأسبوع</label><select id="rep-week-to" class="form-control"></select></div>
           <div class="form-group" data-rep-for="daily"><label for="rep-day">اليوم</label><input type="date" id="rep-day" class="form-control"></div>
           <div class="form-group" data-rep-for="weekly"><label for="rep-week">الأسبوع</label><select id="rep-week" class="form-control"></select></div>
           <div class="form-group" data-rep-for="monthly"><label for="rep-month">الشهر</label><select id="rep-month" class="form-control"></select></div>
@@ -135,6 +146,7 @@
         <div class="table-scroll">
           <div id="rep-area"><div class="empty-state"><span class="icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>اختر الفصل لعرض التقرير</div></div>
         </div>
+        <div id="rep-legend"></div>
       </section>
     </div>
   </main>
@@ -157,6 +169,7 @@
   <script src="js/components/student-card.js"></script>
   <script src="js/pages/attendance.js"></script>
   <script src="js/pages/attendance-reports.js"></script>
+  <script src="js/core/visits.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

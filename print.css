@@ -28,22 +28,41 @@
   }
 }
 
-/* ================= تقرير الحضور ================= */
+/* ================= كل التقارير (reportSheet في js/core/export.js) ================= */
 .report-sheet { direction: rtl; font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif; color: #17212b; }
-.report-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #1ea8a4; padding-bottom: 6px; }
-.report-head img { height: 54px; max-width: 120px; object-fit: contain; }
+.report-sheet + .report-sheet { break-before: page; }
+.report-head {
+  display: grid; grid-template-columns: 110px 1fr 110px; align-items: center; gap: 12px; padding: 8px 14px;
+  background: linear-gradient(90deg, #eefaf9, #fff 30%, #fff 70%, #eefaf9); border: 1px solid #a8e4e1; border-bottom: 3px solid #c9a227; border-radius: 10px 10px 0 0;
+}
+.report-head img { width: 100%; height: 60px; object-fit: contain; }
 .report-head div { text-align: center; }
-.report-head h1 { font-size: 17px; margin: 0; color: #0f5e5c; }
-.report-head h2 { font-size: 14px; margin: 2px 0 0; }
-.report-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 11.5px; padding: 8px 0; }
-.report-foot { display: flex; justify-content: space-between; font-size: 11px; margin-top: 10px; break-inside: avoid; }
+.report-head h1 { font-size: 19px; margin: 0; color: #0f5e5c; }
+.report-head h2 { font-size: 14px; margin: 3px 0 0; font-weight: 700; color: #17212b; }
+.report-meta { display: flex; flex-wrap: wrap; gap: 5px 6px; font-size: 11.5px; padding: 8px 0; }
+.report-meta span { padding: 2px 10px; border: 1px solid #d3e4e3; border-radius: 6px; }
+.report-meta b { color: #0f5e5c; margin-inline-end: 6px; }
+.report-foot { display: flex; justify-content: space-between; font-size: 11px; margin-top: 10px; padding-top: 6px; border-top: 1px solid #a8e4e1; break-inside: avoid; }
 .report-sheet .data-table { border-collapse: collapse; }
-.report-sheet .data-table th, .report-sheet .data-table td { padding: 2px 6px; font-size: 11px; line-height: 1.4; border: 1px solid #cfd9db; }
-.report-sheet .data-table thead { display: table-header-group; }
-.report-sheet .data-table thead th { position: static; }
+.report-sheet .data-table th, .report-sheet .data-table td { padding: 3px 6px; font-size: 11px; line-height: 1.4; border: 1px solid #c9dbda; }
+.report-sheet .data-table thead { display: table-header-group; position: static; }
+.report-sheet .data-table tfoot { display: table-row-group; }
+.report-sheet .data-table thead th { position: static; background: #127572; color: #fff; border-color: #3d9a97; }
+.report-sheet .data-table thead th small { color: #e3f5f4; }
+.report-sheet .data-table tbody tr:nth-child(even) td { background: #f1faf9; }
 .report-sheet .data-table tr { break-inside: avoid; }
 .report-sheet .badge { font-size: 10.5px; padding: 0 7px; line-height: 1.4; }
+.report-sheet .row-sub { font-size: 9.5px; }
 .report-sheet.is-dense .data-table th, .report-sheet.is-dense .data-table td { padding: 3px 2px; font-size: 8.5px; }
+
+/* كشف التحضير: 28 طالباً في ورقة عرضية واحدة */
+.report-sheet .roll-sheet th, .report-sheet .roll-sheet td { padding: 1px 2px; font-size: 9.5px; line-height: 1.3; }
+.report-sheet .roll-sheet thead tr:last-child th { background: #17918e; }
+.report-sheet .roll-sheet thead th small { font-size: 8px; line-height: 1.2; }
+.report-sheet .roll-sheet .sticky-name { position: static; min-width: 0; padding-inline: 5px; }
+.report-sheet .roll-sheet .wk-first { border-inline-start: 2px solid #127572; }
+.report-sheet .mark > span:first-child { width: 17px; height: 15px; border-radius: 3px; }
+.report-sheet .mark-legend { margin-top: 6px; padding: 4px 10px; gap: 4px 16px; font-size: 10.5px; break-inside: avoid; }
 
 /* سند القبض */
 .report-sheet .receipt-table th { width: 34%; text-align: start; background: #eefaf9; }

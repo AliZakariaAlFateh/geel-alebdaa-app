@@ -78,7 +78,7 @@ class FeesReports {
     const total = { name: 'الإجمالي', due: '', required: sumOf(rows, 'required'), paid: sumOf(rows, 'paid'), remaining: sumOf(rows, 'remaining') };
     this.table('frep-installments', 'تحصيل الدفعات', [
       { label: 'الدفعة', value: r => r.name, text: true, html: r => `<b>${esc(r.name)}</b>` },
-      { label: 'تاريخ الاستحقاق', value: r => r.due, text: true, html: r => (r.due ? `${fmtBoth(parseISO(r.due))}${r.due < todayISO() && r.remaining ? ' <span class="badge badge-danger">حان موعدها</span>' : ''}` : '') },
+      { label: 'تاريخ الاستحقاق', value: r => fmtDates(r.due), text: true, html: r => (r.due ? `${dateCell(r.due)}${r.due < todayISO() && r.remaining ? ' <span class="badge badge-danger">حان موعدها</span>' : ''}` : '') },
       { label: 'المطلوب', value: r => r.required }, { label: 'المحصّل', value: r => r.paid }, { label: 'المتبقي', value: r => r.remaining },
       { label: 'نسبة التحصيل', value: r => `${FeesReports.percent(r.paid, r.required)}%`, html: r => FeesReports.bar(FeesReports.percent(r.paid, r.required)) }
     ], rows, total, 'لا توجد دفعات بعد');
@@ -93,7 +93,7 @@ class FeesReports {
       { label: 'عدد السندات', value: r => r.count },
       ...Object.entries(PAY_METHODS).map(([m, label]) => ({ label, value: r => r[m] })),
       { label: 'المجموع', value: r => r.total, html: r => `<b>${money(r.total)}</b>` }
-    ], months.map(m => summary(parseISO(`${m}-01`).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }), payments.filter(p => p.paid_on.startsWith(m)))),
+    ], months.map(m => summary(monthLabel(m), payments.filter(p => p.paid_on.startsWith(m)))),
     summary('الإجمالي', payments), 'لا توجد مدفوعات بعد');
   }
 }

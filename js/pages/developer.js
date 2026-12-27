@@ -11,6 +11,7 @@ const PERMISSION_LABELS = {
   grades:       ['pen-to-square', 'رصد الدرجات'],
   attendance:   ['clipboard-check', 'رصد الحضور والمشاركة والواجبات'],
   attendance_view: ['eye', 'الاطلاع على رصد المعلم بدون تعديل'],
+  final:        ['file-signature', 'الاختبار النهائي ودرجاته (ميزة إضافية)'],
   evaluations:  ['star', 'التقييم الأسبوعي'],
   reports:      ['chart-line', 'تقارير الحضور والغياب'],
   followup:     ['user-check', 'متابعة المعلمين (رصد الغياب والمشاركة)'],
@@ -29,7 +30,7 @@ class DeveloperPage {
     $('platform-toggle').onclick = () => this.togglePlatform();
     $('perm-save').onclick = () => this.savePermissions();
     this.bindOwnerForm();
-    await Promise.all([this.loadPlatform(), this.loadPermissions(), this.loadAccounts(), this.loadStats()]);
+    await Promise.all([this.loadPlatform(), this.loadPermissions(), this.loadAccounts(), this.loadStats(), this.loadVisits()]);
   }
 
   static async rows(query) { const { data, error } = await query; if (error) throw error; return data; }
@@ -115,6 +116,20 @@ class DeveloperPage {
     const { error } = await _supabase.from('role_permissions').upsert(rows, { onConflict: 'role,permission' });
     if (error) return showError('فشل حفظ الصلاحيات', error);
     toast('تم حفظ الصلاحيات — تسري فوراً على كل المستخدمين', 'success');
+  }
+
+  // ---------------- الزوار ----------------
+  async loadVisits() {
+    const root = $('visit-stats');
+    let v;
+    try { v = await callRpc('get_visit_stats'); } catch (e) { root.innerHTML = errorHint(e); return; }
+    const tile = (n, label) => `<div class="mini-stat"><b>${n}</b><span>${label}</span></div>`;
+    const pageName = (key) => ({ login: 'تسجيل الدخول', 'shared-certificate': 'شهادة ولي الأمر' })[key] || PAGES.find(p => p.page === key)?.label || key;
+    const table = (head, rows) => `<div class="table-scroll" style="max-height:300px;"><table class="data-table"><thead><tr><th>${head}</th><th class="num">زوار</th><th class="num">مشاهدات</th></tr></thead>
+      <tbody>${rows.map(([name, r]) => `<tr><td>${name}</td><td class="num">${r.visitors}</td><td class="num">${r.views}</td></tr>`).join('')}</tbody></table></div>`;
+    root.innerHTML = `<div class="mini-stats">${tile(v.today, 'زائر اليوم')}${tile(v.week, 'آخر 7 أيام')}${tile(v.month, 'آخر 30 يوماً')}${tile(v.total, 'كل الزوار')}${tile(v.views, 'كل المشاهدات')}</div>
+      <p class="muted">الزائر = متصفح واحد، بدون حفظ أي بيانات شخصية. الجدولان لآخر 30 يوماً.</p>
+      ${v.days.length ? `<div class="grid-2" style="align-items:start; gap:14px;">${table('اليوم', v.days.map(d => [dateCell(d.day, true), d]))}${table('الصفحة', v.pages.map(p => [esc(pageName(p.page)), p]))}</div>` : ''}`;
   }
 
   // ---------------- أرقام سريعة ----------------

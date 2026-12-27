@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0a6b45">
   <script src="js/core/theme.js"></script>
   <title>لوحة التحكم — مدارس جيل الإبداع</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +18,7 @@
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.15.1/build/js/intlTelInputWithUtils.min.js"></script>
 </head>
 <body data-page="admin">
@@ -173,6 +174,10 @@
           <div class="form-group">
             <label for="subject-participation-max">الدرجة القصوى للمشاركة</label>
             <input type="number" id="subject-participation-max" class="form-control" placeholder=" " value="5" min="0">
+          </div>
+          <div class="form-group">
+            <label for="subject-final-max">الدرجة القصوى للاختبار النهائي</label>
+            <input type="number" id="subject-final-max" class="form-control" placeholder=" " value="100" min="1">
           </div>
           <div class="form-actions">
             <button class="btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة المادة</button>
@@ -375,7 +380,7 @@
       <section class="card">
         <h3 id="term-form-title">إضافة ترم</h3>
         <p class="muted" style="margin-top:-6px;">
-          أضف عدد الترمات الذي تعمل به مدرستك. حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — بيتم تقسيم الترم لأسابيع (من الأحد إلى الخميس) تلقائياً في صفحة الحضور.
+          أضف عدد الترمات الذي تعمل به مدرستك. حدّد تاريخ البداية وعدد الأسابيع (أو تاريخ النهاية) وعدد الحصص اليومية — يُقسَّم الترم لأسابيع تلقائياً، ولكل ترم فترتا اختبار يُحسب الغياب والمشاركة في كل واحدة منهما على حدة.
         </p>
         <form id="term-form" class="grid-4">
           <div class="form-group">
@@ -389,6 +394,10 @@
           <div class="form-group">
             <label for="term-weeks">عدد الأسابيع</label>
             <input type="number" id="term-weeks" class="form-control" min="1" max="60" placeholder="مثال: 13">
+          </div>
+          <div class="form-group">
+            <label for="term-p1-weeks">أسابيع الفترة الأولى (فارغ = نصف الترم)</label>
+            <input type="number" id="term-p1-weeks" class="form-control" min="1" max="59" placeholder="مثال: 7">
           </div>
           <div class="form-group">
             <label for="term-end">تاريخ النهاية</label>
@@ -433,10 +442,17 @@
               <input type="text" id="brand-name" class="form-control" placeholder=" " maxlength="100" required></div>
             <div class="form-group"><label for="brand-certificate">الاسم الكامل في الشهادة</label>
               <input type="text" id="brand-certificate" class="form-control" placeholder=" " maxlength="150" required></div>
+            <div class="form-group"><label for="brand-principal">اسم المدير في الشهادات والتقارير</label>
+              <input type="text" id="brand-principal" class="form-control" placeholder=" " maxlength="100"></div>
             <p class="muted">يظهر الاسم والشعار في شاشة الدخول وكل الصفحات والتقارير والشهادات.</p>
             <button class="btn" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> حفظ الهوية</button>
           </div>
         </form>
+      </section>
+      <section class="card" id="images-card" hidden>
+        <h3>صور التقارير والشهادات</h3>
+        <p class="muted" style="margin-top:-6px;">غيّر أي صورة أو أخفها، ويُحفظ التغيير فوراً. الأفضل للختم والتوقيع صورة PNG بخلفية شفافة.</p>
+        <div id="image-slots" class="image-slots"></div>
       </section>
       <section class="card" id="days-card" hidden>
         <h3>أيام الدراسة</h3>
@@ -556,6 +572,7 @@
   <script src="js/pages/admin-import.js"></script>
   <script src="js/pages/admin-settings.js"></script>
   <script src="js/pages/admin-logs.js"></script>
+  <script src="js/core/visits.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

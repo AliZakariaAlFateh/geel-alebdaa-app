@@ -96,7 +96,7 @@ class FeesPage {
       name: 'fee', title: 'المصروفات الدراسية', search: 'بحث بالطالب أو الجوال', pageSize: 25, empty: ['coins', 'لا يوجد طلاب في هذه السنة'],
       columns: [
         { label: 'الطالب', value: r => r.student_name, html: r => `<b>${esc(r.student_name)}</b>${r.is_active ? '' : ' <span class="badge">غير مفعّل</span>'}` },
-        { label: 'الصف والفصل', value: r => r.class_path },
+        { label: 'الصف والفصل', value: r => r.class_path, html: r => classCell(r.class_path) },
         { label: 'جوال ولي الأمر', value: r => r.guardian_phone, screen: false },
         { label: 'الرسوم', value: r => Number(r.base) + Number(r.extra), num: true, screen: false },
         { label: 'الخصم', ...amount('discount'), screen: false },
@@ -127,9 +127,9 @@ class FeesPage {
       name: 'rec', title: 'سندات القبض', search: 'بحث برقم السند أو الطالب', pageSize: 25, empty: ['receipt', 'لا توجد سندات في هذه الفترة'],
       columns: [
         { label: 'رقم السند', value: r => r.id, html: r => `<b>${r.id}</b>` },
-        { label: 'التاريخ', value: r => r.paid_on, html: r => `${fmtShort(parseISO(r.paid_on))}<small class="muted row-sub">${fmtHijriShort(parseISO(r.paid_on))}</small>` },
+        { label: 'التاريخ', value: r => fmtDates(r.paid_on), html: r => dateCell(r.paid_on) },
         { label: 'الطالب', value: r => r.student_name },
-        { label: 'الصف والفصل', value: r => r.class_name },
+        { label: 'الصف والفصل', value: r => r.class_name, html: r => classCell(r.class_name) },
         { label: 'المبلغ', value: r => Number(r.amount), num: true, html: r => `<b class="${r.voided ? 'txt-void' : ''}">${money(r.amount)}</b>` },
         { label: 'الطريقة', value: r => PAY_METHODS[r.method], html: r => `${PAY_METHODS[r.method]}${r.reference ? `<small class="muted row-sub">${esc(r.reference)}</small>` : ''}` },
         { label: 'استلمها', value: r => r.collector },
@@ -241,10 +241,10 @@ class FeesPage {
     const installments = `<table class="data-table"><thead><tr><th>الدفعة</th><th>الاستحقاق</th><th class="num">المبلغ</th><th class="num">المسدد</th><th>الحالة</th></tr></thead>
       <tbody>${s.installments.map(i => {
         const [text, badge] = i.paid >= i.amount ? ['مسددة', 'success'] : i.due_date < todayISO() ? ['متأخرة', 'danger'] : i.paid ? ['جزء منها', 'info'] : ['لم تحن بعد', 'partial'];
-        return `<tr><td>${esc(i.name)}</td><td>${fmtBoth(parseISO(i.due_date))}</td><td class="num">${money(i.amount)}</td><td class="num">${money(i.paid)}</td><td><span class="badge badge-${badge}">${text}</span></td></tr>`;
+        return `<tr><td>${esc(i.name)}</td><td>${dateCell(i.due_date)}</td><td class="num">${money(i.amount)}</td><td class="num">${money(i.paid)}</td><td><span class="badge badge-${badge}">${text}</span></td></tr>`;
       }).join('')}</tbody></table>`;
     const payments = s.payments.length ? `<table class="data-table"><thead><tr><th>السند</th><th>التاريخ</th><th class="num">المبلغ</th><th>الطريقة</th><th>استلمها</th></tr></thead>
-      <tbody>${s.payments.map(p => `<tr><td>${p.id}</td><td>${fmtGregorian(parseISO(p.paid_on))}</td><td class="num ${p.voided ? 'txt-void' : ''}">${money(p.amount)}</td>
+      <tbody>${s.payments.map(p => `<tr><td>${p.id}</td><td>${dateCell(p.paid_on)}</td><td class="num ${p.voided ? 'txt-void' : ''}">${money(p.amount)}</td>
         <td>${p.voided ? `<span class="txt-danger">ملغى: ${esc(p.void_reason)}</span>` : PAY_METHODS[p.method] + (p.reference ? ` — ${esc(p.reference)}` : '')}</td><td>${esc(p.collector || '—')}</td></tr>`).join('')}</tbody></table>`
       : '<p class="muted">لا توجد مدفوعات بعد.</p>';
     const debts = s.previous.map(d => `<p class="hint">${icon('triangle-exclamation')} متبقٍ من ${esc(d.year_name)}: <b>${money(d.remaining)} ${esc(s.currency)}</b></p>`).join('');

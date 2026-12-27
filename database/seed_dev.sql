@@ -77,6 +77,11 @@ from (
 insert into public.grades (student_id, subject_id, class_id, teacher_id, term, score)
 select st.id, t.subject_id, t.class_id, t.teacher_id, 'term1', 60 + (st.id * 7 + t.subject_id * 11) % 41
 from public.teacher_class_subjects t join public.students st on st.class_id = t.class_id;
+-- درجات الفترة الثانية والنهائي لأول ترم، حتى تظهر الشهادة المجمّعة
+insert into public.grades (student_id, subject_id, class_id, teacher_id, term, exam, score)
+select g.student_id, g.subject_id, g.class_id, g.teacher_id, g.term, e.exam, 55 + (g.student_id * e.k + g.subject_id * 5) % 46
+  from public.grades g cross join (values ('p2', 13), ('final', 17)) e(exam, k) where g.exam = 'p1';
+
 select public.recalc_grades(null, null, null);
 
 insert into public.student_evaluations (student_id, subject_id, class_id, teacher_id, week_start, understanding, participation, behavior, commitment)
@@ -86,6 +91,7 @@ from public.teacher_class_subjects t join public.students st on st.class_id = t.
 
 -- المصروفات والواتساب مفعّلتان هنا للتجربة. سنة بأربع دفعات، ونصف الطلاب سددوا جزءاً أو الكل
 update public.role_permissions set allowed = true where role = 'admin' and permission in ('fees', 'whatsapp');
+update public.role_permissions set allowed = true where permission = 'final';
 insert into public.school_years (name, start_date, end_date, is_current) values ('السنة التجريبية', current_date - 60, current_date + 240, true);
 insert into public.fee_plans (year_id, grade_level_id, amount)
 select y.id, g.id, 8000 + 1000 * row_number() over (order by g.id) from public.school_years y, public.grade_levels g;

@@ -11,7 +11,7 @@ const PAGES = [
   { page: 'fees',         href: 'fees.html',        icon: 'coins',          label: 'المصروفات', permissions: ['fees'] },
   { page: 'admin',        href: 'admin.html',       icon: 'gear',           label: 'لوحة التحكم', roles: ['developer', 'admin', 'employee'],
     permissions: ['structure', 'accounts', 'assignments', 'students', 'terms', 'settings'] },
-  { page: 'certificates', href: 'index.html',       icon: 'graduation-cap', label: 'الشهادات', permissions: ['certificates'] }
+  { page: 'certificates', href: 'certificates.html',       icon: 'graduation-cap', label: 'الشهادات', permissions: ['certificates'] }
 ];
 const HOME_PAGE = { developer: 'developer', admin: 'admin', employee: 'admin' };
 

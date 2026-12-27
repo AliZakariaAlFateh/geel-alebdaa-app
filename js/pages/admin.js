@@ -15,6 +15,7 @@ async function initAdminPage() {
     if (!allowed) b.remove();
     return allowed;
   });
+  $('subject-final-max').closest('.form-group').hidden = !can('final');
   adminPanels.settings = new SettingsPanel();
   if (StaffPermissions.allowed()) adminPanels['staff-permissions'] = new StaffPermissions('staff-permissions');
   if (isDeveloper()) adminPanels.logs = new ErrorLogPanel();
@@ -62,7 +63,8 @@ function createAdminTables() {
       { label: 'درجة الاختبار', value: s => s.max_score, num: true },
       { label: 'درجة الغياب', value: s => s.absence_max_score ?? 0, num: true },
       { label: 'درجة المشاركة', value: s => s.participation_max_score, num: true },
-      { label: 'المجموع', value: s => Number(s.max_score) + Number(s.absence_max_score ?? 0) + Number(s.participation_max_score), num: true }
+      ...(can('final') ? [{ label: 'الاختبار النهائي', value: s => s.final_max_score, num: true }] : []),
+      { label: 'مجموع الفترة', value: s => Number(s.max_score) + Number(s.absence_max_score ?? 0) + Number(s.participation_max_score), num: true }
     ],
     actions: s => rowButtons(['__editSubject', [s.id], 'btn-warning', 'pen', 'تعديل'], ['__delSubject', [s.id], 'btn-danger', 'trash-can', 'حذف'])
   });
@@ -95,6 +97,7 @@ function createAdminTables() {
       { label: 'الفصل', value: g => className(g.class_id) },
       { label: 'المادة', value: g => g.subjects?.name },
       { label: 'الترم', value: g => termLabel(g.term) },
+      { label: 'الفترة', value: g => examLabel(g.exam) },
       { label: 'الاختبار', value: g => g.score, num: true },
       { label: 'الغياب', value: g => g.absence_score, num: true },
       { label: 'المشاركة', value: g => g.participation_score, num: true },
@@ -107,9 +110,10 @@ function createAdminTables() {
     name: 'terms', title: 'الترمات الدراسية', empty: ['calendar-days', 'لا ترمات بعد'],
     columns: [
       { label: 'الترم', value: t => t.name, html: t => `<b>${esc(t.name)}</b>` },
-      { label: 'البداية', value: t => fmtBoth(parseISO(t.start_date)) },
-      { label: 'النهاية', value: t => fmtBoth(parseISO(t.end_date)) },
+      { label: 'البداية', value: t => fmtDates(t.start_date), html: t => dateCell(t.start_date) },
+      { label: 'النهاية', value: t => fmtDates(t.end_date), html: t => dateCell(t.end_date) },
       { label: 'الأسابيع', value: t => termWeeks(t).length, num: true },
+      { label: 'بداية الفترة الثانية', value: t => fmtDates(t.period2_start), html: t => (t.period2_start ? dateCell(t.period2_start) : '—') },
       { label: 'أيام الدراسة', value: t => termDays(t).map(d => DAY_NAMES[d]).join('، ') },
       { label: 'حصص/يوم', value: t => t.periods_per_day, num: true }
     ],
@@ -172,7 +176,11 @@ function openTermForm(term = null) {
   $('term-end').value = term.end_date;
   $('term-weeks').value = termWeeks(term).length;
   $('term-periods').value = term.periods_per_day;
+  if (term.period2_start) $('term-p1-weeks').value = periodOneWeeks(term);
 }
+
+/** عدد أسابيع الفترة الأولى */
+const periodOneWeeks = (term) => termWeeks(term).filter(w => w.from < term.period2_start).length;
 
 function bindTermsAdmin() {
   // الترم الجديد يأخذ أيام الدراسة من آخر ترم
@@ -199,6 +207,13 @@ function bindTermsAdmin() {
     if (!row.name || !row.start_date || !row.end_date) return toast('أكمل بيانات الترم', 'warning');
     if (row.end_date < row.start_date) return toast('تاريخ النهاية قبل البداية!', 'warning');
     if (!_editingTerm) row.school_days = termDays(formTerm());
+    const weeks = termWeeks({ ...formTerm(), ...row }), p1Weeks = parseInt($('term-p1-weeks').value);
+    if (p1Weeks) {
+      if (p1Weeks >= weeks.length) return toast(`أسابيع الفترة الأولى يجب أن تكون أقل من ${weeks.length}`, 'warning');
+      row.period2_start = weeks[p1Weeks].start;
+    } else row.period2_start = null;   // فارغة = نصف الترم، تحسبها القاعدة
+    const moved = _editingTerm?.period2_start && _editingTerm.period2_start <= todayISO() && row.period2_start !== _editingTerm.period2_start;
+    if (moved && !await confirmDialog('تغيير حدود الفترتين؟', 'سيُعاد احتساب الغياب والمشاركة في الفترتين لكل الطلاب، ما عدا ما عدّله المعلم يدوياً.', 'نعم، غيّرها')) return;
     const terms = _supabase.from('academic_terms');
     const { error } = await (_editingTerm ? terms.update(row).eq('id', _editingTerm.id).select('id').single() : terms.insert(row));
     if (error) return showError('تعذّر حفظ الترم', error);
@@ -393,12 +408,15 @@ function bindAdminForms() {
     const absence_max_score = parseFloat($('subject-absence-max').value) || 0;
     const participation_max_score = parseFloat($('subject-participation-max').value) || 0;
     if (!name) return toast('اكتب اسم المادة', 'warning');
-    const { error } = await _supabase.from('subjects').insert({ name, max_score, absence_max_score, participation_max_score });
+    const final_max_score = (can('final') && parseFloat($('subject-final-max').value)) || max_score;
+    const row = { name, max_score, absence_max_score, participation_max_score, final_max_score };
+    const { error } = await _supabase.from('subjects').insert(row);
     if (error) return toast(error.message, 'error');
     $('subject-name').value = '';
     $('subject-max').value = 100;
     $('subject-absence-max').value = 5;
     $('subject-participation-max').value = 5;
+    $('subject-final-max').value = 100;
     toast('تمت إضافة المادة', 'success');
     await loadAllAdminData();
   });
@@ -538,7 +556,7 @@ async function loadGradesView() {
   try {
     table.setRows(await fetchAllRows(() => {
       let q = _supabase.from('grades')
-        .select('id, class_id, score, absence_score, participation_score, total_score, term, students(full_name), subjects(name), profiles(full_name, email)')
+        .select('id, class_id, score, absence_score, participation_score, total_score, term, exam, students(full_name), subjects(name), profiles(full_name, email)')
         .order('updated_at', { ascending: false }).order('id');
       if ($('gv-class').value) q = q.eq('class_id', $('gv-class').value);
       if ($('gv-subject').value) q = q.eq('subject_id', $('gv-subject').value);
@@ -592,7 +610,8 @@ window.__editSubject = async (id) => {
       { key: 'name', label: 'اسم المادة', value: s.name },
       { key: 'max_score', label: 'الدرجة القصوى للاختبار', type: 'number', value: s.max_score || 100 },
       { key: 'absence_max_score', label: 'الدرجة القصوى للغياب', type: 'number', value: s.absence_max_score ?? 5, min: 0 },
-      { key: 'participation_max_score', label: 'الدرجة القصوى للمشاركة', type: 'number', value: s.participation_max_score, min: 0 }
+      { key: 'participation_max_score', label: 'الدرجة القصوى للمشاركة', type: 'number', value: s.participation_max_score, min: 0 },
+      ...(can('final') ? [{ key: 'final_max_score', label: 'الدرجة القصوى للاختبار النهائي', type: 'number', value: s.final_max_score, min: 1 }] : [])
     ]
   });
 };

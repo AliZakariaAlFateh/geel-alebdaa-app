@@ -39,7 +39,7 @@ class FollowupPage {
       empty: ['user-check', 'لا يوجد معلمون مفعّلون بعد'],
       columns: [
         { label: 'المعلم', value: r => r.teacher_name, html: r => `<b>${esc(r.teacher_name)}</b>` },
-        { label: 'الفصل', value: r => r.class_name || null },
+        { label: 'الفصل', value: r => r.class_name || null, html: r => (r.class_name ? classCell(r.class_name) : '—') },
         { label: 'المادة', value: r => r.subject_name },
         { label: 'الحالة', value: r => FOLLOWUP_STATES[r.state].name,
           html: r => `<span class="badge badge-${FOLLOWUP_STATES[r.state].badge}">${FOLLOWUP_STATES[r.state].name}</span>` },
@@ -47,8 +47,8 @@ class FollowupPage {
         { label: 'فيها مشاركة', value: r => r.with_participation, html: r => count(r.with_participation, r.sessions), num: true },
         { label: 'فيها واجب', value: r => r.with_homework, html: r => count(r.with_homework, r.sessions), num: true },
         { label: 'من الإدارة', value: r => r.by_others, num: true },
-        { label: 'آخر رصد له', value: r => r.last_date,
-          html: r => (r.last_date ? `${DAY_NAMES[parseISO(r.last_date).getDay()]} ${fmtShort(parseISO(r.last_date))}<small class="muted row-sub">${fmtHijriShort(parseISO(r.last_date))}</small>`
+        { label: 'آخر رصد له', value: r => fmtDates(r.last_date, true),
+          html: r => (r.last_date ? dateCell(r.last_date, true)
             : '<span class="muted">لم يرصد من قبل</span>') }
       ],
       filters: [
@@ -205,7 +205,7 @@ class FollowupPage {
         <thead><tr><th>اليوم</th><th class="num">الحصة</th><th class="num">حاضر</th><th class="num">غائب</th><th class="num">متأخر</th><th class="num">بعذر</th>
           <th class="num">المشاركة</th><th class="num">الواجب</th><th>رصدها</th>${this.canOpen ? '<th></th>' : ''}</tr></thead>
         <tbody>${sessions.map(s => `<tr>
-          <td>${DAY_NAMES[parseISO(s.att_date).getDay()]} ${fmtShort(parseISO(s.att_date))}<small class="muted row-sub">${fmtHijriShort(parseISO(s.att_date))}</small></td>
+          <td>${dateCell(s.att_date, true)}</td>
           <td class="num">${s.period_no}</td><td class="num">${s.present}</td><td class="num">${s.absent}</td><td class="num">${s.late}</td><td class="num">${s.excused}</td>
           <td class="num">${mark(s.participated)}</td><td class="num">${mark(s.homework)}</td>
           <td>${esc(s.teacher_name || '—')}</td>

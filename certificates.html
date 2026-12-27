@@ -6,16 +6,8 @@
   <meta name="theme-color" content="#0a6b45">
   <script src="js/core/theme.js"></script>
   <title>الشهادات — مدارس جيل الإبداع</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="shortcut icon" type="image/png" href="Images/Logo_For_GeelEbdaa_School.png">
-  <meta property="og:title" content="الشهادات - مدارس جيل الإبداع" />
-  <meta property="og:description" content="منصة استخراج الشهادات لمدارس جيل الإبداع" />
-  <meta property="og:url" content="https://geel-alebdaa-app.vercel.app/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="مدارس جيل الإبداع" />
-  <meta property="og:image" content="https://geel-alebdaa-app.vercel.app/Images/Logo_For_GeelEbdaa_School.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="شعار مدارس جيل الإبداع" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -26,7 +18,7 @@
   <link rel="stylesheet" href="print.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
 <body data-page="certificates">
   <div id="app-shell"></div>
@@ -51,11 +43,12 @@
           <select id="f-term" class="form-control">
           </select>
         </div>
+        <div class="form-group"><label for="f-exam">الفترة</label><select id="f-exam" class="form-control"></select></div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
         <button id="f-load" class="btn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> عرض</button>
-        <button id="f-print-all" class="btn btn-secondary"><i class="fa-solid fa-print" aria-hidden="true"></i> طباعة كل الشهادات (مادة)</button>
-        <button id="f-print-full" class="btn btn-gold"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> طباعة تقارير الفصل الكاملة</button>
+        <button id="f-print-all" class="btn btn-secondary"><i class="fa-solid fa-print" aria-hidden="true"></i> طباعة شهادات المواد</button>
+        <button id="f-print-full" class="btn btn-gold"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> طباعة شهادات الفصل الكاملة</button>
         <button id="f-whatsapp" class="btn btn-whatsapp" hidden><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> إرسال الشهادات بالواتساب</button>
       </div>
     </section>
@@ -84,6 +77,7 @@
   <script src="js/core/whatsapp.js"></script>
   <script src="js/pages/certificates.js"></script>
   <script src="js/pages/certificates-send.js"></script>
+  <script src="js/core/visits.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

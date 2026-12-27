@@ -9,8 +9,9 @@ function exportExcel({ title, meta = [], head, rows }) {
   const width = (i) => Math.min(45, Math.max(10, ...[head[i], ...rows.slice(0, 200).map(r => r[i])].map(v => String(v ?? '').length + 3)));
   saveWorkbook(`${title} ${todayISO()}.xlsx`, [{
     name: cleanFileName(title).slice(0, 31),
-    rows: [[title], ...meta.map(([k, v]) => [`${k}: ${v}`]), [], ['#', ...head], ...rows.map((r, i) => [i + 1, ...r.map(v => v ?? '')])],
-    widths: [6, ...head.map((_, i) => width(i))]
+    rows: [[`${Brand.name} — ${title}`], ...meta.map(([k, v]) => [`${k}: ${v}`]), [], ['#', ...head], ...rows.map((r, i) => [i + 1, ...r.map(v => v ?? '')])],
+    widths: [6, ...head.map((_, i) => width(i))],
+    head: [meta.length + 2, meta.length + 2]
   }]);
   toast(`تم تصدير ${rows.length} صف`, 'success');
 }
@@ -19,9 +20,9 @@ async function exportPdf({ title, meta = [], head, rows }) {
   if (!can('export')) return toast('غير مصرح بالتصدير', 'error');
   if (!rows.length) return toast('لا توجد بيانات للتصدير', 'warning');
   // <bdi> يحفظ اتجاه أرقام الجوال والبريد داخل النص العربي
-  const table = `<table class="data-table">
+  const table = `<table class="data-table report-table">
     <thead><tr><th>#</th>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td>${r.map(v => `<td><bdi>${esc(v ?? '')}</bdi></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td>${r.map(v => `<td>${CELL_TONES[v] ? `<span class="badge badge-${CELL_TONES[v]}">${esc(v)}</span>` : `<bdi>${esc(v ?? '')}</bdi>`}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   await safePrint(reportSheet({ title, meta: [...meta, ['العدد', rows.length]], table }),
     { title: `${title} ${todayISO()}`, landscape: head.length > 6, margin: '10mm', allowed: true });
 }
@@ -31,14 +32,14 @@ function reportSheet({ title, meta, table, dense = false }) {
   return `
     <section class="report-sheet ${dense ? 'is-dense' : ''}">
       <header class="report-head">
-        <img src="${esc(Brand.logo)}" alt="">
+        <img src="${esc(Brand.logo)}" alt="شعار المؤسسة">
         <div><h1>${esc(Brand.name)}</h1><h2>${esc(title)}</h2></div>
-        <img src="Images/Logo_Minister_Education_Sudia_With_Vision.jpg" alt="">
+        ${Brand.image('ministry')}
       </header>
-      <div class="report-meta">${meta.map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join('')}</div>
+      <div class="report-meta">${meta.map(([k, v]) => `<span><b>${esc(k)}</b>${esc(v)}</span>`).join('')}</div>
       ${table}
       <footer class="report-foot">
-        <span>طُبع في: ${esc(fmtBoth(new Date()))}</span><span>المسؤول: ................................</span><span>مدير المدرسة: ................................</span>
+        <span>طُبع في: ${esc(fmtBoth(new Date()))}</span><span>المسؤول: ................................</span><span>المدير: ${esc(Brand.principalName) || '................................'}</span>
       </footer>
     </section>`;
 }

@@ -2,15 +2,21 @@
 // درجة المادة = الاختبار + الغياب + المشاركة، والمجموع محفوظ في grades.total_score
 
 const CERT_SELECT = `
-  id, student_id, score, absence_score, participation_score, total_score, term,
+  id, student_id, score, absence_score, participation_score, total_score, term, exam,
   students(id, full_name, guardian_phone, classes(name, grade_levels(name, stages(name)))),
-  subjects(name, max_score, absence_max_score, participation_max_score)`;
+  subjects(name, max_score, absence_max_score, participation_max_score, final_max_score)`;
 
 const CERT_PARTS = [
   { key: 'score',               max: 'max_score',               label: 'درجة الاختبار' },
   { key: 'absence_score',       max: 'absence_max_score',       label: 'درجة الغياب' },
   { key: 'participation_score', max: 'participation_max_score', label: 'درجة المشاركة' }
 ];
+
+/** أجزاء درجة الاختبار: النهائي درجة واحدة بدون غياب ومشاركة */
+const examParts = (exam) => (exam === 'final' ? [{ key: 'score', max: 'final_max_score', label: 'درجة الاختبار النهائي' }] : CERT_PARTS);
+
+/** النهائي لا يظهر إلا لو المطوّر فتحه */
+const visibleExams = (query) => (can('final') ? query : query.neq('exam', 'final'));
 
 const byStudentName = (a, b) => (a.students?.full_name || '').localeCompare(b.students?.full_name || '', 'ar');
 const certFileName = (rows) => rows.length === 1 ? `شهادة ${rows[0].students?.full_name || ''}` : `شهادات ${rows[0].students?.classes?.name || ''}`;
@@ -31,6 +37,7 @@ async function initCertificatesPage() {
   fillSelect($('f-stage'), stages, { placeholder: 'الكل' });
   fillSelect($('f-subject'), subjects, { placeholder: 'الكل' });
   fillTermSelect($('f-term'), terms, 'الكل');
+  fillExamSelect($('f-exam'), 'الترم كاملاً');
 
   $('f-stage').onchange = async () => {
     const id = $('f-stage').value;
@@ -58,8 +65,10 @@ function createCertificatesTable() {
     name: 'cert', title: 'نتائج الطلاب', search: 'بحث بالاسم أو المادة', empty: ['graduation-cap', 'لا نتائج'],
     columns: [
       { label: 'الطالب', value: g => g.students?.full_name, html: g => `<b>${esc(g.students?.full_name || '')}</b>` },
-      { label: 'المرحلة', value: of.stage }, { label: 'الصف', value: of.grade }, { label: 'الفصل', value: of.cls },
-      { label: 'المادة', value: g => g.subjects?.name }, { label: 'الترم', value: g => termLabel(g.term) },
+      { label: 'الفصل', value: g => [of.stage(g), of.grade(g), of.cls(g)].filter(Boolean).join(' / '),
+        html: g => classCell([of.stage(g), of.grade(g), of.cls(g)].filter(Boolean).join(' / ')) },
+      { label: 'المادة', value: g => g.subjects?.name }, { label: 'الترم والفترة', value: g => [termLabel(g.term), examLabel(g.exam)].join(' — '),
+        html: g => `${esc(termLabel(g.term))}<small class="muted row-sub">${examLabel(g.exam)}</small>` },
       { label: 'الاختبار', value: g => g.score, num: true }, { label: 'الغياب', value: g => g.absence_score, num: true },
       { label: 'المشاركة', value: g => g.participation_score, num: true },
       { label: 'المجموع', value: g => g.total_score, html: g => `<b>${g.total_score ?? '—'}</b>`, num: true }
@@ -74,10 +83,11 @@ async function loadCertificates() {
   _certTable.message(emptyState('spinner', 'جاري التحميل...'));
   try {
     _currentCerts = await fetchAllRows(() => {
-      let q = _supabase.from('grades').select(CERT_SELECT).order('id');
+      let q = visibleExams(_supabase.from('grades').select(CERT_SELECT)).order('id');
       if ($('f-class').value) q = q.eq('class_id', $('f-class').value);
       if ($('f-subject').value) q = q.eq('subject_id', $('f-subject').value);
       if ($('f-term').value) q = q.eq('term', $('f-term').value);
+      if ($('f-exam').value) q = q.eq('exam', $('f-exam').value);
       return q;
     });
     _certTable.setRows([..._currentCerts].sort(byStudentName));
@@ -92,46 +102,72 @@ function achievementMessage(total, max, pct, subjectName) {
   return `${level} — حقق الطالب ${subjectName ? '' : 'مجموعاً كلياً '}<strong>${total}/${max}</strong> بنسبة <strong>${pct}%</strong>${scope}.`;
 }
 
-/** شهادة طالب واحد. grades = صف واحد (مادة) أو كل مواد الطالب. */
+/** كل شهادات طالب: شهادة لكل ترم */
+function studentCertificates(grades) {
+  const order = Object.keys(termNames);
+  return [...new Set(grades.map(g => g.term))].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .map(term => certHtml(grades.filter(g => g.term === term))).join('');
+}
+
+/**
+ * شهادة طالب واحد في ترم واحد. grades = صف واحد (مادة) أو كل مواده.
+ * اختبار واحد = تفصيل الاختبار والغياب والمشاركة. أكثر من اختبار = عمود لمجموع كل اختبار.
+ */
 function certHtml(grades) {
   const student = grades[0].students || {};
   const className = student.classes?.name || '';
   const grade = student.classes?.grade_levels?.name || '';
   const stage = student.classes?.grade_levels?.stages?.name || '';
-  const isMultiSubject = grades.length > 1;
 
   const num = (v) => (v === null || v === undefined ? null : Number(v));
   const round = (v) => Math.round(v * 100) / 100;
   const sum = (list) => round(list.reduce((t, v) => t + (v || 0), 0));
-  const maxOf = (g, part) => Number(g.subjects?.[part.max] ?? 0);
-  const totalOf = (g) => sum(CERT_PARTS.map(p => num(g[p.key])));
+  const cellsOf = (g, exam) => examParts(exam).map(p => ({ value: num(g?.[p.key]), max: Number(g?.subjects?.[p.max] ?? 0) }));
+
+  const exams = Object.keys(EXAMS).filter(e => grades.some(g => g.exam === e));
+  const isSummary = exams.length > 1;
+  const labels = isSummary ? exams.map(examLabel) : examParts(exams[0]).map(p => p.label);
+  const subjects = [...new Set(grades.map(g => g.subjects?.name || ''))];
+  /** سطر لكل مادة. counted = النهاية العظمى لما رُصد فعلاً، فلا تتأثر النسبة بدرجة لم تُرصد */
+  const lines = subjects.map(name => {
+    const mine = grades.filter(g => (g.subjects?.name || '') === name);
+    const cells = !isSummary ? cellsOf(mine[0], exams[0]) : exams.map(exam => {
+      const row = mine.find(g => g.exam === exam);
+      const parts = cellsOf(row || { subjects: mine[0].subjects }, exam);
+      const done = parts.filter(c => c.value !== null);
+      return { value: done.length ? sum(done.map(c => c.value)) : null, max: sum(parts.map(c => c.max)), counted: sum(done.map(c => c.max)) };
+    });
+    return { name, cells: cells.map(c => ({ counted: c.value === null ? 0 : c.max, ...c })) };
+  });
+  const isMultiSubject = lines.length > 1;
+  const totalOf = (line) => sum(line.cells.map(c => c.value));
+  const showTotal = labels.length > 1;
 
   // النهاية العظمى: صف واحد لو متساوية لكل المواد، وإلا بجانب كل درجة
-  const sameMax = grades.every(g => CERT_PARTS.every(p => maxOf(g, p) === maxOf(grades[0], p)));
-  const allMax = (g) => sum(CERT_PARTS.map(p => maxOf(g, p)));
+  const sameMax = lines.every(l => l.cells.every((c, i) => c.max === lines[0].cells[i].max));
+  const allMax = (line) => sum(line.cells.map(c => c.max));
   const cell = (value, max) => value === null ? '—' : `${value}${sameMax ? '' : `<small> / ${max}</small>`}`;
 
-  const gradeRows = grades.map((g, i) => `<tr>
+  const gradeRows = lines.map((l, i) => `<tr>
       <td>${i + 1}</td>
-      <td>${esc(g.subjects?.name || '')}</td>
-      ${CERT_PARTS.map(p => `<td>${cell(num(g[p.key]), maxOf(g, p))}</td>`).join('')}
-      <td class="cert-col-total">${cell(totalOf(g), allMax(g))}</td>
+      <td>${esc(l.name)}</td>
+      ${l.cells.map(c => `<td>${cell(c.value, c.max)}</td>`).join('')}
+      ${showTotal ? `<td class="cert-col-total">${cell(totalOf(l), allMax(l))}</td>` : ''}
     </tr>`).join('');
 
-  const total = sum(grades.map(totalOf));
+  const total = sum(lines.map(totalOf));
   const totalRow = isMultiSubject ? `<tr class="cert-total-row">
       <td colspan="2">المجموع الكلي</td>
-      ${CERT_PARTS.map(p => `<td>${sum(grades.map(g => num(g[p.key])))}</td>`).join('')}
-      <td>${total}</td>
+      ${labels.map((_, i) => `<td>${sum(lines.map(l => l.cells[i].value))}</td>`).join('')}
+      ${showTotal ? `<td>${total}</td>` : ''}
     </tr>` : '';
 
   // النسبة من الدرجات المرصودة فعلاً، فلا تتأثر شهادة قديمة ليس لها درجة مشاركة
-  const countedMax = sum(grades.flatMap(g => CERT_PARTS.filter(p => num(g[p.key]) !== null).map(p => maxOf(g, p))));
+  const countedMax = sum(lines.flatMap(l => l.cells.map(c => c.counted)));
   const pct = countedMax ? Math.round(total / countedMax * 1000) / 10 : 0;
   const achievementMsg = achievementMessage(total, countedMax, pct, isMultiSubject ? '' : grades[0].subjects?.name || '');
   const disciplineMsg = 'نثمّن التزامك بالحضور والمواظبة، ونشجعك على الاستمرار في هذا السلوك المتميز.';
 
-  const terms = [...new Set(grades.map(g => g.term).filter(Boolean))];
   const today = new Date();
   const refNumber = `GES-${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
 
@@ -146,9 +182,9 @@ function certHtml(grades) {
         <!--<img class="bg-turq" src="Images/cert-bottom-bg.png" alt="">-->
         <!-- الشعارات -->
         <div class="cert-logos">
-          <img src="Images/Logo_Minister_Education_Sudia_With_Vision_3.png" alt="رؤية سعودية 2030">
+          ${Brand.image('ministry')}
           <img src="${esc(Brand.logo)}" alt="شعار المدرسة">
-          <img src="Images/Logo_cognia_1.png" alt="Cognia">
+          ${Brand.image('accreditation')}
         </div>
       </div>
 
@@ -188,7 +224,7 @@ function certHtml(grades) {
               <th>الفصل</th>
               <td>${esc(className || '-')}</td>
               <th class="th-split">الفترة</th>
-              <td>${terms.length === 1 ? esc(termLabel(terms[0])) : 'جميع الترمات'}</td>
+              <td>${esc(termLabel(grades[0].term))}${isSummary ? '' : ` — ${examLabel(exams[0])}`}</td>
             </tr>
           </tbody>
         </table>
@@ -198,12 +234,12 @@ function certHtml(grades) {
             <tr>
               <th ${sameMax ? 'rowspan="2"' : ''} style="width:35px;">م</th>
               <th ${sameMax ? 'rowspan="2"' : ''}>المواد الدراسية</th>
-              ${CERT_PARTS.map(p => `<th>${p.label}</th>`).join('')}
-              <th>المجموع</th>
+              ${labels.map(l => `<th>${l}</th>`).join('')}
+              ${showTotal ? '<th>المجموع</th>' : ''}
             </tr>
             ${sameMax ? `<tr class="cert-max-row">
-              ${CERT_PARTS.map(p => `<th>${maxOf(grades[0], p)}</th>`).join('')}
-              <th>${allMax(grades[0])}</th>
+              ${lines[0].cells.map(c => `<th>${c.max}</th>`).join('')}
+              ${showTotal ? `<th>${allMax(lines[0])}</th>` : ''}
             </tr>` : ''}
           </thead>
           <tbody>
@@ -231,19 +267,19 @@ function certHtml(grades) {
             <div class="cert-note-title">${icon('thumbtack')} تنويه</div>
             <div class="cert-note-body">
               هذا الإشعار لتحديد مستوى الابن خلال الفترة الماضية.
-              <div style="margin-top:2px;"><strong>التاريخ:</strong> ${fmtHijri(today)}</div>
+              <div style="margin-top:2px;"><strong>التاريخ:</strong> ${fmtBoth(today)}</div>
               <div><strong>المرجع:</strong> ${refNumber}</div>
             </div>
           </div>
 
           <div class="cert-stamp-box">
-            <img src="Images/cert-stamp.png" alt="ختم المدرسة" class="stamp-img">
+            ${Brand.image('stamp', 'class="stamp-img"')}
           </div>
 
           <div class="cert-signature">
             <div class="signature-label">مدير المدرسة</div>
-            <div class="signature-name">مهنّد بن محمد بستناق</div>
-            <img src="Images/cert-signature.png" alt="إمضاء المدير" class="signature-img">
+            <div class="signature-name">${esc(Brand.principalName)}</div>
+            ${Brand.image('signature', 'class="signature-img"')}
           </div>
         </div>
       </div>
@@ -263,20 +299,21 @@ function printAllCerts() {
   safePrint([..._currentCerts].sort(byStudentName).map(g => certHtml([g])).join(''), { title: certFileName(_currentCerts) });
 }
 
-/** كل المواد في شهادة واحدة لكل طالب — ويراعي الترم المختار في التصفية */
+/** كل المواد في شهادة واحدة لكل طالب في الترم — ويراعي الترم والفترة في التصفية */
 async function printFullReports(column, value, emptyMsg) {
   loadingDialog('جاري تجهيز التقارير...');
   try {
     const rows = await fetchAllRows(() => {
-      const q = _supabase.from('grades').select(CERT_SELECT).eq(column, value).order('id');
-      return $('f-term').value ? q.eq('term', $('f-term').value) : q;
+      let q = visibleExams(_supabase.from('grades').select(CERT_SELECT)).eq(column, value).order('id');
+      if ($('f-term').value) q = q.eq('term', $('f-term').value);
+      return $('f-exam').value ? q.eq('exam', $('f-exam').value) : q;
     });
     await closeDialog();
     if (!rows.length) return toast(emptyMsg, 'warning');
     const byStudent = Map.groupBy ? Map.groupBy(rows, g => g.student_id)
       : rows.reduce((m, g) => m.set(g.student_id, [...(m.get(g.student_id) || []), g]), new Map());
     const students = [...byStudent.values()].sort((a, b) => byStudentName(a[0], b[0]));
-    await safePrint(students.map(certHtml).join(''), { title: certFileName(students.map(s => s[0])) });
+    await safePrint(students.map(studentCertificates).join(''), { title: certFileName(students.map(s => s[0])) });
   } catch (e) { await closeDialog(); showError('تعذّر تجهيز التقرير', e); }
 }
 window.printStudentFullReport = (studentId) => printFullReports('student_id', studentId, 'لا توجد درجات لهذا الطالب');

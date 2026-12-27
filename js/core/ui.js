@@ -19,9 +19,14 @@ function normalizeText(s) {
     .replace(/\s+/g, ' ').trim();
 }
 
-// أسماء الترمات كما سمّتها المدرسة، تملؤها fetchTerms(). "النهائي" قيمة قديمة في بعض الدرجات.
-const termNames = { final: 'النهائي' };
+// أسماء الترمات كما سمّتها المدرسة، تملؤها fetchTerms()
+const termNames = {};
 const termLabel = (code) => termNames[code] || code || '';
+
+// اختبارات كل ترم: فترتان، ونهائي يفتحه المطوّر (صلاحية final)
+const EXAMS = { p1: 'الفترة الأولى', p2: 'الفترة الثانية', final: 'الاختبار النهائي' };
+const examLabel = (exam) => EXAMS[exam] || '';
+const allowedExams = () => Object.keys(EXAMS).filter(e => e !== 'final' || can('final'));
 
 const BRAND = 'var(--primary)';   // لون الثيم الحالي (theme.js)
 const ROLE_LABELS = { developer: 'المطوّر', admin: 'مدير', employee: 'موظف', teacher: 'مدرس' };
@@ -153,8 +158,10 @@ async function safePrint(htmlContent, { title, landscape = false, margin = lands
 
   // نجهّز المحتوى خارج الشاشة: تحميل الصور ثم ضبط الشهادة على صفحة واحدة
   area.classList.add('is-measuring');
+  await Brand.fillImages(area);
   await Promise.all([...area.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
   area.querySelectorAll('.cert-body').forEach(fitToBox);
+  if (landscape) area.querySelectorAll('.report-sheet:has(.roll-sheet)').forEach(fitToPage);
   area.classList.remove('is-measuring');
 
   const oldTitle = document.title;
@@ -168,6 +175,18 @@ function fitToBox(box) {
   for (let zoom = 1; zoom >= 0.45 && box.scrollHeight > box.clientHeight + 1; zoom -= 0.05) {
     [...box.children].forEach(el => { el.style.zoom = zoom; });
   }
+}
+
+/** كشف التحضير على ورقة عرضية واحدة. فصل كبير جداً يبقى مقروءاً ويكمل في ورقة ثانية */
+function fitToPage(sheet) {
+  const MM = 96 / 25.4, height = 192 * MM;   // A4 عرضي بهامش 8مم
+  sheet.parentElement.style.width = `${281 * MM}px`;
+  for (let zoom = 1; zoom >= 0.7; zoom -= 0.03) {
+    sheet.style.zoom = zoom;
+    if (sheet.getBoundingClientRect().height <= height) break;
+  }
+  if (sheet.getBoundingClientRect().height > height) sheet.style.zoom = 1;
+  sheet.parentElement.style.width = '';
 }
 
 // ============================ fillSelect ============================
@@ -186,9 +205,20 @@ function fillSelect(sel, items, { valueKey='id', labelKey='name', placeholder='�
   if (cur) sel.value = cur;
 }
 
-/** قائمة الترمات من قاعدة البيانات + "النهائي" */
+/** قائمة الترمات من قاعدة البيانات */
 function fillTermSelect(sel, terms, allLabel = null) {
   sel.innerHTML = (allLabel ? `<option value="">${esc(allLabel)}</option>` : '')
-    + terms.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join('')
-    + '<option value="final">النهائي</option>';
+    + terms.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join('');
+}
+
+/** "المرحلة / الصف / الفصل" ← الفصل وتحته الباقي، حتى لا يعرض العمود الجدول كله */
+function classCell(path) {
+  const parts = String(path || '').split(' / '), name = parts.pop();
+  return `${esc(name)}${parts.length ? `<small class="muted row-sub">${esc(parts.join(' / '))}</small>` : ''}`;
+}
+
+/** الفترتان، والنهائي لو مفتوح لهذا المستخدم */
+function fillExamSelect(sel, allLabel = null) {
+  sel.innerHTML = (allLabel ? `<option value="">${esc(allLabel)}</option>` : '')
+    + allowedExams().map(e => `<option value="${e}">${EXAMS[e]}</option>`).join('');
 }

@@ -13,11 +13,12 @@ class SettingsPanel {
     this.canSync = ['developer', 'admin'].includes(Access.profile.role);
     $('face-sync-card').hidden = !this.canSync;
     $('face-key-btn').onclick = () => this.createKey();
-    if (this.canSync) { this.branding = new BrandingPanel(); this.days = new SchoolDaysPanel(); }
+    if (this.canSync) { this.branding = new BrandingPanel(); this.images = new BrandImagesPanel(); this.days = new SchoolDaysPanel(); }
   }
 
   async load() {
     this.branding?.load();
+    this.images?.load();
     this.days?.load();
     try {
       const cfg = await fetchSettings();
@@ -97,6 +98,7 @@ class BrandingPanel {
     await Brand.load();
     $('brand-name').value = Brand.name;
     $('brand-certificate').value = Brand.certificateName;
+    $('brand-principal').value = Brand.principalName;
     this.setLogo(Brand.data.logo);
   }
 
@@ -114,12 +116,52 @@ class BrandingPanel {
   }
 
   async save() {
-    const row = { name: $('brand-name').value.trim(), certificate_name: $('brand-certificate').value.trim(), logo: this.logo };
+    const row = { name: $('brand-name').value.trim(), certificate_name: $('brand-certificate').value.trim(), principal_name: $('brand-principal').value.trim(), logo: this.logo };
     if (!row.name || !row.certificate_name) return toast('اكتب اسم المؤسسة', 'warning');
     const { error } = await _supabase.from('branding').update({ ...row, updated_at: new Date().toISOString() }).eq('id', 1).select('id').single();
     if (error) return showError('تعذّر حفظ الهوية', error);
     Brand.set(row);
     toast('تم حفظ الهوية', 'success');
+  }
+}
+
+// ---------------- صور التقارير والشهادات (المدير والمطوّر) ----------------
+class BrandImagesPanel {
+  constructor() {
+    $('images-card').hidden = false;
+    $('image-slots').onclick = (e) => {
+      const button = e.target.closest('[data-action]');
+      if (button) this[button.dataset.action](button.closest('[data-slot]').dataset.slot);
+    };
+  }
+
+  async load() {
+    const images = await Brand.loadImages();
+    $('image-slots').innerHTML = Object.entries(Brand.IMAGES).map(([slot, { label, src }]) => {
+      const { image, hidden } = images[slot] || {};
+      const button = (action, iconName, text, cls = 'btn-ghost') => `<button type="button" class="btn btn-sm ${cls}" data-action="${action}">${icon(iconName)} ${text}</button>`;
+      return `<div class="image-slot ${hidden ? 'is-hidden' : ''}" data-slot="${slot}"><b>${label}</b>
+        <img src="${esc(image || src)}" alt="${label}"><span class="badge ${hidden ? 'badge-warning' : ''}">${hidden ? 'مخفية' : image ? 'صورة المؤسسة' : 'الصورة الأصلية'}</span>
+        <div class="row-actions">${button('change', 'camera', 'تغيير', 'btn-secondary')}${button('toggle', hidden ? 'eye' : 'eye-slash', hidden ? 'إظهار' : 'إخفاء')}
+          ${image ? button('reset', 'rotate-left', 'الأصلية') : ''}</div></div>`;
+    }).join('');
+  }
+
+  async change(slot) {
+    const file = await ImageFile.pick();
+    if (!file) return;
+    let image;
+    try { image = await ImageFile.shrink(file, { size: 600, maxChars: 400000 }); } catch (e) { return showError('تعذّر استخدام الصورة', e); }
+    await this.update(slot, { image, hidden: false });
+  }
+  toggle(slot) { return this.update(slot, { hidden: !Brand.images[slot]?.hidden }); }
+  reset(slot) { return this.update(slot, { image: null }); }
+
+  async update(slot, row) {
+    const { error } = await _supabase.from('branding_images').update({ ...row, updated_at: new Date().toISOString() }).eq('slot', slot).select('slot').single();
+    if (error) return showError('تعذّر حفظ الصورة', error);
+    toast('تم حفظ الصورة', 'success');
+    await this.load();
   }
 }
 

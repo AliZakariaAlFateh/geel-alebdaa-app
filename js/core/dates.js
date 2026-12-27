@@ -26,6 +26,20 @@ function hijriISO(d) {
 function fmtHijri(d) { return _hijriText.format(d).replace(/\s*هـ\s*$/, '') + ' هـ'; }
 function fmtHijriShort(d) { return _hijriShort.format(d); }
 function fmtGregorian(d) { return _gregText.format(d) + ' م'; }
+const _hijriMonth = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { month: 'long' });
+/** 2026-12 ← ديسمبر 2026 (جمادى الآخرة / رجب) */
+function monthLabel(key) {
+  const [y, m] = key.split('-').map(Number), first = new Date(y, m - 1, 1);
+  const hijri = [...new Set([first, new Date(y, m, 0)].map(d => _hijriMonth.format(d)))].join(' / ');
+  return `${first.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })} (${hijri})`;
+}
+
+/** للجداول: الميلادي وتحته الهجري. و fmtDates للتصدير في خانة واحدة */
+const dateCell = (iso, day = false) => {
+  const d = parseISO(iso);
+  return `${day ? DAY_NAMES[d.getDay()] + ' ' : ''}${_gregText.format(d)}<small class="muted row-sub">${fmtHijri(d)}</small>`;
+};
+const fmtDates = (iso, day = false) => (iso ? `${day ? DAY_NAMES[parseISO(iso).getDay()] + ' ' : ''}${fmtBoth(parseISO(iso))}` : '');
 function fmtBoth(d) { return `${fmtHijri(d)} — ${fmtGregorian(d)}`; }
 
 // ---- الأسابيع الدراسية ----
@@ -57,6 +71,21 @@ function termWeeks(t) {
 function termEndFromWeeks(startIso, weeks, days) {
   return toISO(weekDays(addDays(firstWeekStart(parseISO(startIso), days), (weeks - 1) * 7), days).at(-1));
 }
+
+/** خيارات قائمة أسابيع، القيمة = ترتيب الأسبوع في المصفوفة */
+const weekOptions = (weeks) => weeks.map((w, i) =>
+  `<option value="${i}">الأسبوع ${w.index}: ${fmtShort(w.days[0])} – ${fmtShort(w.days.at(-1))}</option>`).join('');
+
+/** فترتا الترم: { exam, label, from, to } — فارغة لو القاعدة لم تُحدَّث بعد بملف 009 */
+function termPeriods(t) {
+  if (!t?.period2_start) return [];
+  return [
+    { exam: 'p1', label: EXAMS.p1, from: t.start_date, to: toISO(addDays(parseISO(t.period2_start), -1)) },
+    { exam: 'p2', label: EXAMS.p2, from: t.period2_start, to: t.end_date }
+  ];
+}
+/** كود الفترة التي يقع فيها اليوم (أو أقرب فترة) */
+const currentExam = (t) => (t?.period2_start && todayISO() >= t.period2_start ? 'p2' : 'p1');
 
 /** رقم الأسبوع الحالي (أو آخر أسبوع بدأ) داخل قائمة أسابيع */
 function currentWeekIndex(weeks) {
